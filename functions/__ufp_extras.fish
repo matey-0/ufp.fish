@@ -30,6 +30,13 @@ function __ufp_extras
             flatpak upgrade -y
         end
 
+        if command -v nix >/dev/null
+            set_color purple; echo "Upgrading Nix packages"; set_color normal
+            nix flake lock --update-input nixpkgs 2>/dev/null
+            or nix-channel --update 2>/dev/null
+            nix profile upgrade --impure --all
+        end
+
         if command -v hblock >/dev/null
             set_color purple; echo "Upgrading hBlock filterlists"; set_color normal
             command sudo hblock -S ~/.config/hblock/deny.list
