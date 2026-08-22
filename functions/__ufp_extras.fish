@@ -20,11 +20,6 @@ function __ufp_extras
             end; set_color cyan; echo "Finished upgrading all distroboxes found"; set_color normal
         end 
 
-        if command -v auto-cpufreq >/dev/null
-            set_color purple; echo "Upgrading auto-cpufreq"; set_color normal
-            sudo bash auto-cpufreq --update
-        end
-
         if command -v flatpak >/dev/null
             set_color purple; echo "Upgrading flatpaks (you may need to run sudo flatpak upgrade for system libraries)"; set_color normal
             flatpak upgrade -y
