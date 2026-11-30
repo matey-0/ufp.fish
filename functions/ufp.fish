@@ -1,42 +1,158 @@
-function ufp
-    if test (count $argv) -lt 1
-        __ufp_help; return 0
-    end
-    set -l action $argv[1]
-    set -l args $argv[2..-1]
-    switch "$action"
-        case "-i"
-            if test (count $args) -eq 0; echo "Error: input contains no packages"; __ufp_help; return 1; end
-            __ufp_install $args
-        case "-r"
-            if test (count $args) -eq 0; echo "Error: input contains no packages"; __ufp_help; return 1; end
-            __ufp_remove $args
-        case "-q"
-            if test (count $args) -eq 0; echo "Error: input contains no packages"; __ufp_help; return 1; end
-            __ufp_query $args
-        case "-s"
-            if test (count $args) -eq 0; echo "Error: input contains no packages"; __ufp_help; return 1; end
-            __ufp_find $args
-        case "-m"
-            __ufp_firmware
-        case "-u"
-            if contains -- "ufp" $args
-                fisher update matey-0/ufp.fish
-            else
-                __ufp_upgrade $args
+function ufp --description 'Unified Fish Packager'
+    ufp_config_load
+
+    # Reset per-invocation state to the config defaults.
+    set -g UFP_ASSUME_YES $__UFP_DEFAULT_ASSUME_YES
+    set -g UFP_DRY_RUN $__UFP_DEFAULT_DRY_RUN
+    set -g UFP_VERBOSE $__UFP_DEFAULT_VERBOSE
+    set -g UFP_QUIET $__UFP_DEFAULT_QUIET
+    set -g UFP_NO_SUDO $__UFP_DEFAULT_NO_SUDO
+    set -g UFP_COLOR $__UFP_DEFAULT_COLOR
+    set -g UFP_LOG_LEVEL $__UFP_DEFAULT_LOG_LEVEL
+    set -g UFP_EXTRAS $__UFP_DEFAULT_EXTRAS
+    set -g UFP_BACKEND $__UFP_DEFAULT_BACKEND
+
+    set -g UFP_PURGE 0
+    set -g UFP_AUR 0
+    set -g UFP_EXTRAS_ON_UPGRADE 0
+
+    set -l args
+    set -l stop 0
+    set -l have_command 0
+    set -l i 1
+
+    while test $i -le (count $argv)
+        set -l a $argv[$i]
+
+        if test $stop = 1
+            set -a args $a
+
+        else if test $have_command = 0
+            # Before the command: accept command aliases and global options.
+            switch $a
+                case -h --help
+                    set -a args help
+                    set have_command 1
+                case -v --version
+                    set -a args version
+                    set have_command 1
+                case -i
+                    set -a args install
+                    set have_command 1
+                case -r
+                    set -a args remove
+                    set have_command 1
+                case -s
+                    set -a args search
+                    set have_command 1
+                case -q
+                    set -a args info
+                    set have_command 1
+                case -u
+                    set -a args update
+                    set have_command 1
+                case -U
+                    set -a args upgrade
+                    set have_command 1
+                case -l
+                    set -a args list
+                    set have_command 1
+                case -c
+                    set -a args clean
+                    set have_command 1
+                case -y --yes
+                    set -g UFP_ASSUME_YES 1
+                case -n --dry-run
+                    set -g UFP_DRY_RUN 1
+                case --verbose
+                    set -g UFP_VERBOSE 1
+                case --quiet
+                    set -g UFP_QUIET 1
+                case --no-sudo
+                    set -g UFP_NO_SUDO 1
+                case --purge
+                    set -g UFP_PURGE 1
+                case --aur
+                    set -g UFP_AUR 1
+                case --extras
+                    set -g UFP_EXTRAS_ON_UPGRADE 1
+                case --flatpak
+                    set -g UFP_BACKEND flatpak
+                case --backend
+                    set i (math $i + 1)
+                    if test $i -gt (count $argv)
+                        ufp_ui error '--backend requires a value'
+                        return 2
+                    end
+                    set -g UFP_BACKEND $argv[$i]
+                case --
+                    set stop 1
+                case '-*'
+                    ufp_ui error "unknown option: $a"
+                    ufp_ui dim "try 'ufp help'"
+                    return 2
+                case '*'
+                    set -a args $a
+                    set have_command 1
             end
-        case "-U"
-                sudo -v;__ufp_upgrade;__ufp_extras;__ufp_repos
-        case "-b" 
-            __ufp_rollback
-        case "-h" "--help" ""
-            __ufp_help
-        case "-v" "--version" 
-            echo "Mateo Grgic's ufp, version 1.2.0"
-        case "*"
-            echo "Unknown command '$action'"
-            __ufp_help
-            return 1
-    end
-    return $status
+
+        else
+            # After the command: only global options; everything else is an argument.
+            switch $a
+                case -y --yes
+                    set -g UFP_ASSUME_YES 1
+                case -n --dry-run
+                    set -g UFP_DRY_RUN 1
+                case --verbose
+                    set -g UFP_VERBOSE 1
+                case --quiet
+                    set -g UFP_QUIET 1
+                case --no-sudo
+                    set -g UFP_NO_SUDO 1
+                case --purge
+                    set -g UFP_PURGE 1
+                case --aur
+                    set -g UFP_AUR 1
+                case --extras
+                    set -g UFP_EXTRAS_ON_UPGRADE 1
+                case --flatpak
+                    set -g UFP_BACKEND flatpak
+                case --backend
+                    set i (math $i + 1)
+                    if test $i -gt (count $argv)
+                        ufp_ui error '--backend requires a value'
+                        return 2
+                    end
+                    set -g UFP_BACKEND $argv[$i]
+                case --all
+                    set -a args --all
+                case --
+                    set stop 1
+                case '-*'
+                    ufp_ui error "unknown option: $a"
+                    ufp_ui dim "try 'ufp help'"
+                    return 2
+                case '*'
+                    set -a args $a
+            end
+        end
+
+        set i (math $i + 1)
+    end
+
+    if test (count $args) -eq 0
+        ufp_cmd_help
+        return 0
+    end
+
+    set -l cmd (ufp_resolve_command $args[1])
+    set -e args[1]
+    set -l fn ufp_cmd_$cmd
+
+    if not functions -q $fn
+        ufp_ui error "unknown command: $cmd"
+        ufp_ui dim "try 'ufp help'"
+        return 2
+    end
+    $fn $args
 end

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: fish on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Fish (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fish
+
+      - name: Install Fish (macOS)
+        if: runner.os == 'macOS'
+        run: brew install fish
+
+      - name: Syntax check
+        run: |
+          find functions conf.d completions tests -name '*.fish' -print0 \
+            | xargs -0 -n1 fish --no-execute
+
+      - name: Run tests
+        run: fish tests/run.fish

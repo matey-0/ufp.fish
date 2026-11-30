@@ -1,0 +1,137 @@
+# Architecture
+
+## Goals
+
+- One command surface across package managers.
+- No hidden fallbacks: a failed native install does not silently become a Flatpak install.
+- Real exit codes. A failed upgrade must not return `0`.
+- No side effects when a plugin file is sourced.
+- Everything testable without root, a network, or touching the system.
+
+## Layers
+
+```
+ufp.fish                 global option parsing, command resolution
+  └─ ufp_cmd_*.fish      one function per command; validates arguments
+       └─ ufp_backend_*  one function per OS family; implements the verbs
+            └─ ufp_run   sudo, dry-run, logging, status propagation
+```
+
+Core helpers:
+
+| Function | Responsibility |
+| --- | --- |
+| `ufp_config_load` | Sources `$UFP_CONFIG` once and records config defaults |
+| `ufp_os_detect` / `ufp_os_family` | `/etc/os-release` + `ID_LIKE` + binary probing |
+| `ufp_backend_name` | Active backend (`$UFP_BACKEND` override or detected family) |
+| `ufp_backend` | Dispatches `<verb> [args...]` to `ufp_backend_<name>` |
+| `ufp_backend_supports` | Capability check against the backend's `capabilities` output |
+| `ufp_require_verb` | Fails with exit 3 if the verb is unsupported |
+| `ufp_run` | The only place external commands are executed |
+| `ufp_sudo` | Caches `sudo -v` once per invocation; honours `--no-sudo` and root |
+| `ufp_ui` / `ufp_log` | Styled output and `$XDG_STATE_HOME/ufp/ufp.log` |
+| `ufp_yes_flag` | Emits a backend-specific yes flag only when `--yes` is set |
+
+## Backend contract
+
+Each file `functions/ufp_backend_<family>.fish` defines exactly one function,
+`ufp_backend_<family>`, with this shape:
+
+```fish
+function ufp_backend_arch --description 'Arch Linux backend (pacman + optional AUR helper)'
+    set -l verb $argv[1]
+    set -l args $argv[2..-1]
+
+    switch $verb
+        case capabilities
+            echo install remove purge search info update upgrade clean autoremove orphans list owns refresh
+        case install
+            ufp_run --sudo -- pacman -S --needed (ufp_yes_flag --noconfirm) $args
+        # ...
+        case '*'
+            ufp_ui error "arch backend: unknown verb '$verb'"
+            return 3
+    end
+end
+```
+
+Rules:
+
+1. `capabilities` prints a space-separated list of supported verbs.
+2. Every external command goes through `ufp_run` (never call `sudo` or the package manager directly).
+3. Return the status from `ufp_run`; use `or return` when a step is mandatory.
+4. Do not prompt directly. Use `ufp_yes_flag` for the backend's non-interactive flag.
+5. Do not implement fallbacks that change the package manager. If an operation is unsupported,
+   omit it from `capabilities` and let `ufp_require_verb` return exit 3.
+
+### Verbs
+
+| Verb | Arguments | Typical command |
+| --- | --- | --- |
+| `capabilities` | — | `echo install remove ...` |
+| `install` | packages | `pacman -S`, `apt install`, `dnf install`, `brew install` |
+| `remove` | packages | `pacman -Rs`, `apt remove`, `dnf remove` |
+| `purge` | packages | `pacman -Rns`, `apt purge` (optional) |
+| `search` | terms | `pacman -Ss`, `apt search`, `dnf search` |
+| `info` | packages | `pacman -Qi/-Si`, `apt show`, `dnf info` |
+| `update` | optional packages | upgrade all, or only the named packages |
+| `upgrade` | — | full system upgrade (`zypper dup`, `apt full-upgrade`, ...) |
+| `clean` | — | clear caches |
+| `autoremove` | — | remove unused dependencies |
+| `orphans` | — | list orphans |
+| `list` | — | list installed packages |
+| `owns` | paths | `pacman -Qo`, `dpkg -S`, `rpm -qf` |
+| `refresh` | — | refresh metadata only |
+| `rollback` | — | undo last transaction (Fedora) |
+
+A backend may omit any verb it cannot implement. Commands ask
+`ufp_backend_supports <verb>` before dispatching.
+
+## Adding a distribution
+
+1. Add the `ID`/`ID_LIKE` values to `ufp_os_detect`.
+2. Create `functions/ufp_backend_<family>.fish` implementing the verbs above.
+3. Add a dry-run test block to `tests/run.fish` asserting the exact argv.
+4. Add the family to the `--backend` completion list.
+
+No command file needs to change.
+
+## Error model
+
+| Code | Source |
+| --- | --- |
+| `0` | Success |
+| `1` | `ufp_cmd_extras` when one or more extras fail |
+| `2` | Dispatcher / command argument validation |
+| `3` | `ufp_require`, `ufp_require_verb`, unknown backend/extra |
+| `4` | `ufp_run` when an external command fails |
+
+`ufp_run` logs the argv and exit status for every command, then returns the real status. Commands
+propagate it with `or return`; the dispatcher returns the command's status unchanged.
+
+## Dry-run and tests
+
+`--dry-run` makes `ufp_run` print `[dry-run] <argv>` and return `0` without executing anything.
+Backends must therefore keep detection queries guarded (`command -q`) so dry-run tests can run with
+an empty `PATH`.
+
+The test runner creates a temporary directory, sets it as `PATH`, and asserts output for every
+backend. No `sudo`, no network, no package manager is invoked.
+
+## File layout
+
+```
+conf.d/ufp.fish              defaults only, no side effects
+completions/ufp.fish
+functions/
+  ufp.fish                   dispatcher
+  ufp_cmd_*.fish             one command per file
+  ufp_backend_*.fish         one backend per file
+  ufp_extra_*.fish           one extra per file
+  ufp_*.fish                 core helpers
+tests/run.fish               dependency-free test runner
+```
+
+Fish autoloads a function from `functions/<function-name>.fish`, so every file must define exactly
+the function named after it. This is also why Fisher copies the directory flat — do not nest files
+inside `functions/`.

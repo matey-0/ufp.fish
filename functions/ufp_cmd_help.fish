@@ -1,0 +1,83 @@
+function ufp_cmd_help --description 'Show help'
+    set -l topic $argv[1]
+
+    if test -n "$topic"
+        switch $topic
+            case install
+                printf '%s\n' 'Usage: ufp install [--aur] <pkg...>' '' 'Install one or more packages. On Arch, --aur uses paru/yay.'
+                return 0
+            case remove
+                printf '%s\n' 'Usage: ufp remove [--purge] <pkg...>' '' 'Remove packages. --purge also removes configuration files where supported.'
+                return 0
+            case search
+                printf '%s\n' 'Usage: ufp search <term...>' '' 'Search the active backend for packages.'
+                return 0
+            case info
+                printf '%s\n' 'Usage: ufp info <pkg...>' '' 'Show detailed package information.'
+                return 0
+            case update
+                printf '%s\n' 'Usage: ufp update [pkg...]' '' 'Refresh metadata and upgrade all installed packages, or only the named ones.'
+                return 0
+            case upgrade
+                printf '%s\n' 'Usage: ufp upgrade [--extras]' '' 'Perform a full system upgrade. --extras also runs the configured extras.'
+                return 0
+            case extras
+                printf '%s\n' 'Usage: ufp extras [name|--all]' '' 'List extras, run one by name, or run all configured extras.'
+                return 0
+            case self-update self_update
+                printf '%s\n' 'Usage: ufp self-update' '' 'Update ufp with fisher.'
+                return 0
+            case doctor
+                printf '%s\n' 'Usage: ufp doctor' '' 'Show the detected OS, backend, capabilities and available tools.'
+                return 0
+            case '*'
+                ufp_ui error "no help for '$topic'"
+                return 2
+        end
+    end
+
+    printf '%s\n' \
+        "ufp "(ufp_version_string)" - Unified Fish Packager" \
+        '' \
+        'Usage: ufp [options] <command> [args...]' \
+        '' \
+        'Commands:' \
+        '  install <pkg...>     Install packages' \
+        '  remove <pkg...>      Remove packages (--purge to remove config)' \
+        '  search <term...>     Search repositories' \
+        '  info <pkg...>        Show package details' \
+        '  update [pkg...]      Refresh metadata and upgrade all or named packages' \
+        '  upgrade              Full system upgrade' \
+        '  clean                Clear package caches' \
+        '  autoremove           Remove unused dependencies' \
+        '  orphans              List orphaned packages' \
+        '  list                 List installed packages' \
+        '  owns <path>          Show which package owns a path' \
+        '  refresh              Refresh package metadata' \
+        '  rollback             Undo the last transaction (where supported)' \
+        '  firmware             Update firmware via fwupdmgr' \
+        '  extras [name|--all]  Run optional extras' \
+        '  doctor               Diagnose the environment' \
+        '  self-update          Update ufp via fisher' \
+        '  help [command]       Show help' \
+        '  version              Show version' \
+        '' \
+        'Options:' \
+        '  -y, --yes            Assume yes / non-interactive' \
+        '  -n, --dry-run        Print commands without running them' \
+        '      --verbose        Show each command as it runs' \
+        '      --quiet          Suppress ufp status output' \
+        '      --no-sudo        Never invoke sudo' \
+        '      --purge          Remove configuration files too (remove)' \
+        '      --aur            Use the AUR helper (Arch)' \
+        '      --flatpak        Use the Flatpak backend' \
+        '      --backend NAME   Override the detected backend' \
+        '      --extras         Run enabled extras after upgrade' \
+        '  -h, --help           Show help' \
+        '  -v, --version        Show version' \
+        '' \
+        'Short aliases: -i install, -r remove, -s search, -q info, -u update,' \
+        '               -U upgrade, -l list, -c clean' \
+        '' \
+        'Run "ufp help <command>" for command-specific help.'
+end
