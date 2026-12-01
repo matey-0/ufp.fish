@@ -1,6 +1,6 @@
 # ufp defaults. Sourced at shell startup; must not run external commands.
 
-set -q UFP_VERSION; or set -g UFP_VERSION 2.1.0
+set -q UFP_VERSION; or set -g UFP_VERSION 2.3.1
 set -q UFP_ASSUME_YES; or set -g UFP_ASSUME_YES 0
 set -q UFP_DRY_RUN; or set -g UFP_DRY_RUN 0
 set -q UFP_VERBOSE; or set -g UFP_VERBOSE 0
