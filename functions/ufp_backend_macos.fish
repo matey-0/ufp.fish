@@ -13,7 +13,7 @@ function ufp_backend_macos --description 'macOS backend (Homebrew)'
             ufp_run -- brew uninstall $args
 
         case search
-            ufp_run -- brew search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- brew search $args
 
         case info
             ufp_run -- brew info $args

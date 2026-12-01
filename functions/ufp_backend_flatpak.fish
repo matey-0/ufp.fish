@@ -43,7 +43,7 @@ function ufp_backend_flatpak --description 'Flatpak backend'
             end
 
         case search
-            ufp_run -- flatpak search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- flatpak search $args
 
         case info
             set -l remote (ufp_flatpak_remote)

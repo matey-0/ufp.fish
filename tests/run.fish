@@ -108,6 +108,13 @@ function __run_real
     set -g __test_status $status
 end
 
+# Keep the test bin first, but leave real tools (mktemp, rm) available.
+function __run_path
+    set -lx PATH $__test_bin $PATH
+    set -g __test_out (ufp $argv 2>&1)
+    set -g __test_status $status
+end
+
 set -g __test_bin (mktemp -d)
 
 # --- Arch -------------------------------------------------------------------
@@ -379,6 +386,38 @@ __run remove org.Foo
 __assert_contains 'flatpak uninstall --system' 'multi: remove resolves owner'
 __assert_status 0 'multi: remove status'
 command rm -f $__test_bin/flatpak $__test_bin/nix
+
+# --- Failure output ---------------------------------------------------------
+# The command's own error is enough; do not add a redundant "command failed" line.
+__reset
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+printf '#!/bin/sh\necho "error: target not found: foo" >&2\nexit 1\n' >$__test_bin/pacman
+chmod +x $__test_bin/pacman
+__run_path --backend arch install foo
+__assert_output 'error: target not found: foo' 'failure: install error shown once'
+__assert_status 4 'failure: install status'
+
+# A silent search failure means there were no matches.
+__reset
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+printf '#!/bin/sh\nexit 1\n' >$__test_bin/pacman
+chmod +x $__test_bin/pacman
+__run_path --backend arch search foo
+__assert_output 'no results' 'failure: search reports no results'
+__assert_status 4 'failure: search status'
+
+# A real search error is shown instead of being replaced with "no results".
+__reset
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+printf '#!/bin/sh\necho "error: boom" >&2\nexit 1\n' >$__test_bin/pacman
+chmod +x $__test_bin/pacman
+__run_path --backend arch search foo
+__assert_output 'error: boom' 'failure: search error is not masked'
+__assert_status 4 'failure: search error status'
+command rm -f $__test_bin/pacman
 
 # --- CLI behaviour ----------------------------------------------------------
 __reset; __run --backend arch bogus

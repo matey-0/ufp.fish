@@ -21,7 +21,7 @@ function ufp_backend_gentoo --description 'Gentoo backend (emerge)'
             end
 
         case search
-            ufp_run -- emerge --search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- emerge --search $args
 
         case info
             ufp_run -- emerge --pretend --verbose $args

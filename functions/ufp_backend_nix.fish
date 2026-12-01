@@ -26,7 +26,7 @@ function ufp_backend_nix --description 'Nix profile backend'
             end
 
         case search
-            ufp_run -- nix search nixpkgs $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- nix search nixpkgs $args
 
         case info
             for a in $args

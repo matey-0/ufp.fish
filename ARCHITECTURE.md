@@ -155,7 +155,10 @@ entry in `ufp_backends`, a `capabilities` verb, and probe/owned support.
 | `4` | `ufp_run` when an external command fails |
 
 `ufp_run` logs the argv and exit status for every command, then returns the real status. Commands
-propagate it with `or return`; the dispatcher returns the command's status unchanged.
+propagate it with `or return`; the dispatcher returns the command's status unchanged. On failure it
+does not add its own "command failed" line: the command's stderr is already the useful error. For
+silent failures (such as a search with no matches), callers pass `--fail-msg`; with
+`--capture-stderr` the message is only used when the command produced no stderr of its own.
 
 ## Dry-run and tests
 

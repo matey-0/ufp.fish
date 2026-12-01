@@ -16,7 +16,7 @@ function ufp_backend_debian --description 'Debian/Ubuntu backend (apt)'
             ufp_run --sudo -- apt purge (ufp_yes_flag -y) $args
 
         case search
-            ufp_run -- apt search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- apt search $args
 
         case info
             ufp_run -- apt show $args

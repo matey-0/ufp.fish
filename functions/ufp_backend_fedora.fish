@@ -13,7 +13,7 @@ function ufp_backend_fedora --description 'Fedora/RHEL backend (dnf)'
             ufp_run --sudo -- dnf remove (ufp_yes_flag -y) $args
 
         case search
-            ufp_run -- dnf search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- dnf search $args
 
         case info
             ufp_run -- dnf info $args

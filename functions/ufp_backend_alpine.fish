@@ -13,7 +13,7 @@ function ufp_backend_alpine --description 'Alpine backend (apk)'
             ufp_run --sudo -- apk del $args
 
         case search
-            ufp_run -- apk search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- apk search $args
 
         case info
             ufp_run -- apk info -a $args

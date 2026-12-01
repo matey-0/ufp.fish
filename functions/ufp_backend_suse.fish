@@ -13,7 +13,7 @@ function ufp_backend_suse --description 'openSUSE backend (zypper)'
             ufp_run --sudo -- zypper remove (ufp_yes_flag -y) $args
 
         case search
-            ufp_run -- zypper search $args
+            ufp_run --capture-stderr --fail-msg 'no results' -- zypper search $args
 
         case info
             ufp_run -- zypper info $args
