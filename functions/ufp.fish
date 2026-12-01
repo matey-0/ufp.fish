@@ -65,6 +65,19 @@ function ufp --description 'Unified Fish Packager'
                 case -c
                     set -a args clean
                     set have_command 1
+                case '-S*' '-R*' '-Q*' -V --sync --remove --query --clean
+                    set -l pacman_command (ufp_pacman_verb $a)
+                    if test -z "$pacman_command"
+                        ufp_ui error "unsupported pacman option: $a"
+                        ufp_ui dim "try 'ufp help'"
+                        return 2
+                    end
+                    if test "$pacman_command" = purge
+                        set -g UFP_PURGE 1
+                        set pacman_command remove
+                    end
+                    set -a args $pacman_command
+                    set have_command 1
                 case -y --yes
                     set -g UFP_ASSUME_YES 1
                 case -n --dry-run
@@ -77,11 +90,17 @@ function ufp --description 'Unified Fish Packager'
                     set -g UFP_NO_SUDO 1
                 case --purge
                     set -g UFP_PURGE 1
-                case --aur
+                case --aur -a
                     set -g UFP_AUR 1
                     set -g UFP_AUR_REQUIRE 1
-                case --no-aur
+                case --no-aur --repo
                     set -g UFP_AUR 0
+                case --noconfirm
+                    set -g UFP_ASSUME_YES 1
+                case --confirm
+                    set -g UFP_ASSUME_YES 0
+                case --needed
+                    # ufp already passes --needed where the backend supports it.
                 case --extras
                     set -g UFP_EXTRAS_ON_UPGRADE 1
                 case --flatpak
@@ -121,11 +140,17 @@ function ufp --description 'Unified Fish Packager'
                     set -g UFP_NO_SUDO 1
                 case --purge
                     set -g UFP_PURGE 1
-                case --aur
+                case --aur -a
                     set -g UFP_AUR 1
                     set -g UFP_AUR_REQUIRE 1
-                case --no-aur
+                case --no-aur --repo
                     set -g UFP_AUR 0
+                case --noconfirm
+                    set -g UFP_ASSUME_YES 1
+                case --confirm
+                    set -g UFP_ASSUME_YES 0
+                case --needed
+                    # ufp already passes --needed where the backend supports it.
                 case --extras
                     set -g UFP_EXTRAS_ON_UPGRADE 1
                 case --flatpak

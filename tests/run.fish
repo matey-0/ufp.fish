@@ -419,6 +419,58 @@ __assert_output 'error: boom' 'failure: search error is not masked'
 __assert_status 4 'failure: search error status'
 command rm -f $__test_bin/pacman
 
+# --- Pacman syntax ----------------------------------------------------------
+__reset; __run --backend arch -S foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'pacman: -S install'
+
+__reset; __run --backend arch -Syu
+__assert_output '[dry-run] sudo pacman -Syu' 'pacman: -Syu upgrade'
+
+__reset; __run --backend arch -Sy
+__assert_output '[dry-run] sudo pacman -Sy' 'pacman: -Sy refresh'
+
+__reset; __run --backend arch -Ss foo
+__assert_contains '[dry-run] pacman -Ss foo' 'pacman: -Ss search'
+
+__reset; __run --backend arch -Si foo
+__assert_output '[dry-run] pacman -Si foo' 'pacman: -Si info'
+
+__reset; __run --backend arch -Sc
+__assert_output '[dry-run] sudo pacman -Sc' 'pacman: -Sc clean'
+
+__reset; __run --backend arch -R foo
+__assert_output '[dry-run] sudo pacman -Rs foo' 'pacman: -R remove'
+
+__reset; __run --backend arch -Rns foo
+__assert_output '[dry-run] sudo pacman -Rns foo' 'pacman: -Rns purge'
+
+__reset; __run --backend arch -Q
+__assert_output '[dry-run] pacman -Q' 'pacman: -Q list'
+
+__reset; __run --backend arch -Qi foo
+__assert_output '[dry-run] pacman -Si foo' 'pacman: -Qi info'
+
+__reset; __run --backend arch -Qo /bin/ls
+__assert_output '[dry-run] pacman -Qo /bin/ls' 'pacman: -Qo owns'
+
+__reset; __run --backend arch -Qdtq
+__assert_output 'no orphaned packages' 'pacman: -Qdtq orphans'
+
+__reset; __run --backend arch -V
+__assert_output "ufp "(ufp_version_string) 'pacman: -V version'
+
+__reset; __run --backend arch -S --noconfirm foo
+__assert_output '[dry-run] sudo pacman -S --needed --noconfirm foo' 'pacman: --noconfirm'
+
+__reset; __run --backend arch -S --needed foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'pacman: --needed is a no-op'
+
+__reset; __run --backend arch --sync foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'pacman: --sync'
+
+__reset; __run --backend arch -Sw foo
+__assert_status 2 'pacman: unsupported operation rejected'
+
 # --- CLI behaviour ----------------------------------------------------------
 __reset; __run --backend arch bogus
 __assert_status 2 'cli: unknown command'
