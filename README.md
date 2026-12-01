@@ -25,7 +25,7 @@ each backend simply calls the package manager that is already on your system.
 
 | System | Backend | Notes |
 | --- | --- | --- |
-| Arch, CachyOS, Manjaro, EndeavourOS, Garuda, Artix, ArcoLinux | `pacman` | `--aur` uses `paru`/`yay` for install/update/upgrade (opt-in) |
+| Arch, CachyOS, Manjaro, EndeavourOS, Garuda, Artix, ArcoLinux | `pacman` | Uses `paru`/`yay` (including the AUR) by default when installed; `--no-aur` forces `pacman` |
 | Fedora, RHEL, CentOS, Rocky, Alma, Nobara, Amazon Linux | `dnf` | |
 | Debian, Ubuntu, Kali, Linux Mint, Pop!_OS, elementary, Zorin, Raspbian, Devuan, MX | `apt` | |
 | Gentoo, Funtoo | `emerge` | `eclean-dist`, `qlist`, `qfile` used when installed |
@@ -73,7 +73,8 @@ Flatpak and Nix remain usable on their own.
 | `--quiet` | Suppress ufp's own status output (errors still print) |
 | `--no-sudo` | Never invoke `sudo` |
 | `--purge` | Remove configuration files too (`remove`) |
-| `--aur` | Use the AUR helper for installs/updates (`arch`) |
+| `--aur` | Require the AUR helper; fail if `paru`/`yay` is missing (`arch`) |
+| `--no-aur` | Use `pacman` only and skip the AUR (`arch`) |
 | `--flatpak` | Use the Flatpak backend |
 | `-B`, `--backend NAME` | Force one backend: `auto`, `native`, `arch`, `debian`, `fedora`, `gentoo`, `suse`, `alpine`, `macos`, `flatpak`, `nix` |
 | `--extras` | Run the configured extras after `upgrade` |
@@ -98,7 +99,8 @@ ufp upgrade                    # full system upgrade on every backend
 ufp upgrade --extras           # full upgrade, then configured extras
 ufp --dry-run upgrade          # show exactly what would run
 ufp --yes upgrade              # non-interactive, first backend wins
-ufp --aur install some-aur-pkg # Arch: use paru/yay
+ufp install some-aur-pkg      # Arch: paru/yay (AUR) when installed
+ufp --no-aur install neovim   # Arch: force pacman only
 ufp -B nix install ripgrep     # force the Nix backend
 ufp --backend flatpak install org.example.App
 ufp extras --all
@@ -140,6 +142,7 @@ set -g UFP_PRIORITY 'native flatpak nix'  # menu order / non-interactive choice
 # set -g UFP_BACKENDS 'flatpak nix'       # only consider these backends
 set -g UFP_PROMPT auto            # auto | always | never
 set -g UFP_FLATPAK_SCOPE system   # system | user
+set -g UFP_AUR 1                  # Arch: use paru/yay (and the AUR) when installed
 ```
 
 When `UFP_PROMPT` is `auto`, ufp prompts only on a TTY and only when more than one backend has the

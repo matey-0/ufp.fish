@@ -9,16 +9,24 @@ function ufp_backend_arch --description 'Arch Linux backend (pacman + optional A
         set aur_helper yay
     end
 
+    # The AUR is used by default when a helper is installed. An explicit
+    # --aur makes the helper mandatory; otherwise fall back to pacman.
+    set -l use_aur 0
+    if test "$UFP_AUR" = 1
+        if test -n "$aur_helper"
+            set use_aur 1
+        else if test "$UFP_AUR_REQUIRE" = 1
+            ufp_ui error 'no AUR helper found (install paru or yay)'
+            return 3
+        end
+    end
+
     switch $verb
         case capabilities
             echo install remove purge search info update upgrade clean autoremove orphans list owns refresh
 
         case install
-            if test "$UFP_AUR" = 1
-                if test -z "$aur_helper"
-                    ufp_ui error 'no AUR helper found (install paru or yay)'
-                    return 3
-                end
+            if test $use_aur = 1
                 ufp_run -- $aur_helper -S --needed (ufp_yes_flag --noconfirm) $args
             else
                 ufp_run --sudo -- pacman -S --needed (ufp_yes_flag --noconfirm) $args
@@ -31,23 +39,25 @@ function ufp_backend_arch --description 'Arch Linux backend (pacman + optional A
             ufp_run --sudo -- pacman -Rns (ufp_yes_flag --noconfirm) $args
 
         case search
-            ufp_run -- pacman -Ss $args
+            if test $use_aur = 1
+                ufp_run --capture-stderr --fail-msg 'no results' -- $aur_helper -Ss $args
+            else
+                ufp_run --capture-stderr --fail-msg 'no results' -- pacman -Ss $args
+            end
 
         case info
             for pkg in $args
                 if command -q pacman; and pacman -Qq $pkg >/dev/null 2>&1
                     ufp_run -- pacman -Qi $pkg
+                else if test $use_aur = 1
+                    ufp_run -- $aur_helper -Si $pkg
                 else
                     ufp_run -- pacman -Si $pkg
                 end
             end
 
         case update
-            if test "$UFP_AUR" = 1
-                if test -z "$aur_helper"
-                    ufp_ui error 'no AUR helper found (install paru or yay)'
-                    return 3
-                end
+            if test $use_aur = 1
                 if test (count $args) -gt 0
                     ufp_run -- $aur_helper -S --needed (ufp_yes_flag --noconfirm) $args
                 else
@@ -80,11 +90,7 @@ function ufp_backend_arch --description 'Arch Linux backend (pacman + optional A
             end
 
         case upgrade
-            if test "$UFP_AUR" = 1
-                if test -z "$aur_helper"
-                    ufp_ui error 'no AUR helper found (install paru or yay)'
-                    return 3
-                end
+            if test $use_aur = 1
                 ufp_run -- $aur_helper -Syu (ufp_yes_flag --noconfirm)
             else
                 ufp_run --sudo -- pacman -Syu (ufp_yes_flag --noconfirm)

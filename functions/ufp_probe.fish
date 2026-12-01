@@ -37,10 +37,16 @@ end
 function __ufp_probe_arch
     set -l name $argv[1]
     set -l out
-    if command -q paru
-        set out (command paru -Si --color=never -- $name 2>/dev/null)
-    else if command -q yay
-        set out (command yay -Si --color=never -- $name 2>/dev/null)
+    set -l helper
+    if test "$UFP_AUR" = 1
+        if command -q paru
+            set helper paru
+        else if command -q yay
+            set helper yay
+        end
+    end
+    if test -n "$helper"
+        set out (command $helper -Si --color=never -- $name 2>/dev/null)
     else if command -q pacman
         set out (command pacman -Si -- $name 2>/dev/null)
     end

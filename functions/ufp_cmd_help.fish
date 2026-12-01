@@ -4,7 +4,7 @@ function ufp_cmd_help --description 'Show help'
     if test -n "$topic"
         switch $topic
             case install
-                printf '%s\n' 'Usage: ufp install [--aur] <pkg...>' '' 'Install one or more packages. When several backends have a package, ufp asks where to install it. On Arch, --aur uses paru/yay.'
+                printf '%s\n' 'Usage: ufp install [--no-aur|--aur] <pkg...>' '' 'Install one or more packages. When several backends have a package, ufp asks where to install it. On Arch, paru/yay is used automatically when installed; --no-aur uses pacman only and --aur requires the helper.'
                 return 0
             case remove
                 printf '%s\n' 'Usage: ufp remove [--purge] <pkg...>' '' 'Remove packages from the backend that owns them. --purge also removes configuration files where supported.'
@@ -69,7 +69,8 @@ function ufp_cmd_help --description 'Show help'
         '      --quiet          Suppress ufp status output' \
         '      --no-sudo        Never invoke sudo' \
         '      --purge          Remove configuration files too (remove)' \
-        '      --aur            Use the AUR helper (Arch)' \
+        '      --aur            Require the AUR helper (Arch)' \
+        '      --no-aur         Use pacman only, skip the AUR (Arch)' \
         '      --flatpak        Use the Flatpak backend' \
         '  -B, --backend NAME   Force one backend: auto, native, arch, debian,' \
         '                       fedora, gentoo, suse, alpine, macos, flatpak, nix' \

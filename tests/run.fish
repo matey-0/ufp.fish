@@ -73,6 +73,7 @@ function __reset
     set -g UFP_FLATPAK_SCOPE system
     set -g UFP_PURGE 0
     set -g UFP_AUR 0
+    set -g UFP_AUR_REQUIRE 0
     set -g UFP_EXTRAS_ON_UPGRADE 0
     # ufp resets per-invocation state from these; keep them authoritative.
     set -g __UFP_DEFAULT_ASSUME_YES 0
@@ -88,6 +89,7 @@ function __reset
     set -g __UFP_DEFAULT_PRIORITY 'native flatpak nix'
     set -g __UFP_DEFAULT_PROMPT auto
     set -g __UFP_DEFAULT_FLATPAK_SCOPE system
+    set -g __UFP_DEFAULT_AUR 0
     set -e __UFP_FAMILY
     set -g __test_out
     set -g __test_status 0
@@ -170,6 +172,33 @@ __assert_status 3 'arch: AUR install without helper'
 
 __reset; __run --backend arch update --aur
 __assert_status 3 'arch: AUR update without helper'
+
+# The AUR is used by default when a helper is installed.
+__reset
+printf '#!/bin/sh\n' >$__test_bin/paru
+chmod +x $__test_bin/paru
+set -g __UFP_DEFAULT_AUR 1
+__run --backend arch install foo
+__assert_output '[dry-run] paru -S --needed foo' 'arch: AUR install by default'
+
+__reset
+set -g __UFP_DEFAULT_AUR 1
+__run --backend arch search foo
+__assert_output '[dry-run] paru -Ss foo' 'arch: AUR search by default'
+
+__reset
+set -g __UFP_DEFAULT_AUR 1
+__run --backend arch install --no-aur foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'arch: --no-aur'
+
+command rm -f $__test_bin/paru
+
+# Without a helper, the AUR default falls back to pacman instead of failing.
+__reset
+set -g __UFP_DEFAULT_AUR 1
+__run --backend arch install foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'arch: AUR default falls back to pacman'
+__assert_status 0 'arch: AUR fallback status'
 
 # --- Debian -----------------------------------------------------------------
 __reset; __run --backend debian install foo

@@ -15,9 +15,10 @@ function ufp --description 'Unified Fish Packager'
     set -g UFP_PRIORITY $__UFP_DEFAULT_PRIORITY
     set -g UFP_PROMPT $__UFP_DEFAULT_PROMPT
     set -g UFP_FLATPAK_SCOPE $__UFP_DEFAULT_FLATPAK_SCOPE
+    set -g UFP_AUR $__UFP_DEFAULT_AUR
 
     set -g UFP_PURGE 0
-    set -g UFP_AUR 0
+    set -g UFP_AUR_REQUIRE 0
     set -g UFP_EXTRAS_ON_UPGRADE 0
 
     set -l args
@@ -78,6 +79,9 @@ function ufp --description 'Unified Fish Packager'
                     set -g UFP_PURGE 1
                 case --aur
                     set -g UFP_AUR 1
+                    set -g UFP_AUR_REQUIRE 1
+                case --no-aur
+                    set -g UFP_AUR 0
                 case --extras
                     set -g UFP_EXTRAS_ON_UPGRADE 1
                 case --flatpak
@@ -119,6 +123,9 @@ function ufp --description 'Unified Fish Packager'
                     set -g UFP_PURGE 1
                 case --aur
                     set -g UFP_AUR 1
+                    set -g UFP_AUR_REQUIRE 1
+                case --no-aur
+                    set -g UFP_AUR 0
                 case --extras
                     set -g UFP_EXTRAS_ON_UPGRADE 1
                 case --flatpak
