@@ -1,7 +1,9 @@
 # ufp
 
 A small fish wrapper around my system's package managers. It gives the same commands on every
-distro I use, and can also install from Flatpak and Nix. I use it; that's about the extent of it.
+distro I use, and can also install from Flatpak and Nix. I use it; that's about the extent of it.  
+
+Original v1.0.0 was coded by myself, version 2.0+ is mostly `vibecoded` using DeepSeek v4.1 flash via opencode.  
 
 ## Install
 
