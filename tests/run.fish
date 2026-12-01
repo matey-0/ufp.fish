@@ -70,6 +70,7 @@ function __reset
     set -g UFP_BACKENDS ''
     set -g UFP_PRIORITY 'native flatpak nix'
     set -g UFP_PROMPT auto
+    set -g UFP_TUI 0
     set -g UFP_FLATPAK_SCOPE system
     set -g UFP_PURGE 0
     set -g UFP_AUR 0
@@ -88,6 +89,7 @@ function __reset
     set -g __UFP_DEFAULT_BACKENDS ''
     set -g __UFP_DEFAULT_PRIORITY 'native flatpak nix'
     set -g __UFP_DEFAULT_PROMPT auto
+    set -g __UFP_DEFAULT_TUI 0
     set -g __UFP_DEFAULT_FLATPAK_SCOPE system
     set -g __UFP_DEFAULT_AUR 0
     set -e __UFP_FAMILY
@@ -112,6 +114,13 @@ end
 function __run_path
     set -lx PATH $__test_bin $PATH
     set -g __test_out (ufp $argv 2>&1)
+    set -g __test_status $status
+end
+
+# Feed a scripted menu input file to ufp (non-TTY TUI fallback).
+function __run_tui --argument-names input_file
+    set -lx PATH $__test_bin $PATH
+    set -g __test_out (ufp $argv[2..-1] <$input_file 2>&1)
     set -g __test_status $status
 end
 
@@ -386,6 +395,182 @@ __run remove org.Foo
 __assert_contains 'flatpak uninstall --system' 'multi: remove resolves owner'
 __assert_status 0 'multi: remove status'
 command rm -f $__test_bin/flatpak $__test_bin/nix
+
+# --- Search formatting ------------------------------------------------------
+__reset
+set -g __test_out (printf 'extra/tuna 1:0.21-1 (realtime)\n    Thread and IRQ affinity setting GUI and cmd line tool\n' | ufp_search_parse arch)
+__assert_output (printf 'arch\ttuna\t1:0.21-1\textra\tThread and IRQ affinity setting GUI and cmd line tool') 'search: parse arch'
+
+__reset
+set -g __test_out (printf '* legacyPackages.x86_64-linux.foo (1.2)\n  A description\n' | ufp_search_parse nix)
+__assert_output (printf 'nix\tfoo\t1.2\tnixpkgs\tA description') 'search: parse nix'
+
+__reset
+set -g __test_out (printf 'Firefox\tFast browser\torg.mozilla.firefox\t161.0\tstable\tflathub\n' | ufp_search_parse flatpak)
+__assert_output (printf 'flatpak\torg.mozilla.firefox\t161.0\tflathub\tFirefox — Fast browser') 'search: parse flatpak'
+
+__reset
+set -g __test_out (ufp_truncate 'abcdefghij' 6)
+__assert_output 'abcde…' 'search: truncate'
+
+__reset
+set -g COLUMNS 100
+set -l search_record (ufp_record arch tuna 1.0 extra 'A package')
+set -g __test_out (ufp_search_render arch $search_record)
+__assert_contains 'arch (extra)' 'search: render heading'
+__assert_contains 'tuna' 'search: render row'
+
+# A fake backend exercises the capture/parse/render path without a TTY.
+__reset
+set -g UFP_BACKENDS zzz
+set -g UFP_PRIORITY zzz
+set -g __UFP_DEFAULT_BACKENDS zzz
+set -g __UFP_DEFAULT_PRIORITY zzz
+set -g __UFP_DEFAULT_DRY_RUN 0
+function ufp_backend_zzz --description 'fake search backend'
+    switch $argv[1]
+        case capabilities
+            echo search
+        case search
+            printf 'extra/tuna 1:0.21-1 (realtime)\n    Thread and IRQ affinity setting GUI and cmd line tool\n'
+            printf 'evaluation warning: hidden\n' >&2
+    end
+end
+__run_real search affinity
+__assert_contains 'tuna' 'search: formats real output'
+__assert_contains 'Thread and IRQ affinity' 'search: keeps descriptions'
+__assert_status 0 'search: formatted status'
+functions -e ufp_backend_zzz
+set -e COLUMNS
+
+# --- TUI --------------------------------------------------------------------
+__reset
+set -g __UFP_FAMILY arch
+set -g __test_out (ufp_tui_backend_label arch)
+__assert_output 'Native (arch)' 'tui: native label'
+set -g __test_out (ufp_tui_backend_label nix)
+__assert_output 'Nix' 'tui: nix label'
+set -g __test_out (ufp_tui_backend_label flatpak)
+__assert_output 'Flatpak' 'tui: flatpak label'
+set -e __UFP_FAMILY
+
+# The non-TTY fallback accepts a number from stdin.
+function __tui_pick_index
+    ufp_tui_pick $argv <$__test_bin/tui-input >/dev/null
+    or return 1
+    echo $__UFP_TUI_INDEX
+end
+__reset
+printf '2\n' >$__test_bin/tui-input
+set -g __test_out (__tui_pick_index 'Pick one:' one two three)
+set -g __test_status $status
+__assert_output '2' 'tui: pick index'
+__assert_status 0 'tui: pick status'
+
+# Fake arch/nix commands exercise the backend-first search and install flow.
+printf '%s\n' \
+    '#!/bin/sh' \
+    'case "$1" in' \
+    '    -Ss)' \
+    '        if [ "$2" = "tuna" ]; then' \
+    "            echo 'extra/tuna 1:0.21-1 (realtime)'" \
+    "            echo '    Thread and IRQ affinity setting GUI and cmd line tool'" \
+    '        else' \
+    '            exit 1' \
+    '        fi' \
+    '        ;;' \
+    '    -Si)' \
+    "        echo 'Repository      : extra'" \
+    "        echo 'Name            : tuna'" \
+    "        echo 'Version         : 1:0.21-1'" \
+    "        echo 'Description     : Thread and IRQ affinity setting GUI and cmd line tool'" \
+    '        ;;' \
+    '    -S)' \
+    '        echo "INSTALLED $*"' \
+    '        ;;' \
+    'esac' \
+    'exit 0' >$__test_bin/pacman
+chmod +x $__test_bin/pacman
+printf '%s\n' \
+    '#!/bin/sh' \
+    'case "$1" in' \
+    '    search)' \
+    "        echo '* legacyPackages.x86_64-linux.nixpkg (2.0)'" \
+    "        echo '  A nix package'" \
+    '        ;;' \
+    '    eval)' \
+    "        printf 'nixpkg@@UFP@@2.0@@UFP@@A nix package'" \
+    '        ;;' \
+    'esac' \
+    'exit 0' >$__test_bin/nix
+chmod +x $__test_bin/nix
+
+__reset
+set -g __UFP_FAMILY arch
+set -g UFP_TUI 1
+set -g UFP_PROMPT always
+set -g __UFP_DEFAULT_TUI 1
+set -g __UFP_DEFAULT_PROMPT always
+set -g UFP_BACKENDS 'arch nix'
+set -g UFP_PRIORITY 'arch nix'
+set -g __UFP_DEFAULT_BACKENDS 'arch nix'
+set -g __UFP_DEFAULT_PRIORITY 'arch nix'
+set -g UFP_AUR 0
+set -g __UFP_DEFAULT_AUR 0
+set -g UFP_DRY_RUN 0
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g UFP_NO_SUDO 1
+set -g __UFP_DEFAULT_NO_SUDO 1
+
+# Pick Native and find the arch result.
+printf '1\n' >$__test_bin/tui-input
+__run_tui $__test_bin/tui-input --tui search tuna
+__assert_contains 'tuna' 'tui: search result'
+__assert_contains 'Thread and IRQ affinity' 'tui: search description'
+__assert_status 0 'tui: search status'
+
+# A bare `--tui search` asks for the term first.
+printf 'tuna\n1\n' >$__test_bin/tui-input
+__run_tui $__test_bin/tui-input --tui search
+__assert_contains 'tuna' 'tui: search prompts for term'
+__assert_status 0 'tui: prompted search status'
+
+# Native has nothing, so the user chooses to check Nix.
+printf '1\n1\n' >$__test_bin/tui-input
+__run_tui $__test_bin/tui-input --tui search nixpkg
+__assert_contains 'nixpkg' 'tui: search checks another backend'
+__assert_contains 'A nix package' 'tui: fallback description'
+__assert_status 0 'tui: fallback status'
+
+# Pick Native, probe it, and install the record from there.
+printf '1\n' >$__test_bin/tui-input
+__run_tui $__test_bin/tui-input --tui install tuna
+__assert_contains 'installing with arch' 'tui: install backend'
+__assert_contains 'INSTALLED -S --needed tuna' 'tui: install command'
+__assert_status 0 'tui: install status'
+
+# --tui must stay out of the way when prompts are disabled.
+__reset
+set -g __UFP_FAMILY arch
+set -g UFP_TUI 1
+set -g UFP_PROMPT never
+set -g __UFP_DEFAULT_TUI 1
+set -g __UFP_DEFAULT_PROMPT never
+set -g UFP_BACKENDS arch
+set -g UFP_PRIORITY arch
+set -g __UFP_DEFAULT_BACKENDS arch
+set -g __UFP_DEFAULT_PRIORITY arch
+set -g UFP_DRY_RUN 0
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g UFP_AUR 0
+set -g __UFP_DEFAULT_AUR 0
+__run_path --tui search tuna
+__assert_contains 'tuna' 'tui: non-interactive search'
+__assert_status 0 'tui: non-interactive status'
+
+functions -e __tui_pick_index
+command rm -f $__test_bin/pacman $__test_bin/nix $__test_bin/tui-input
+set -e __UFP_FAMILY
 
 # --- Failure output ---------------------------------------------------------
 # The command's own error is enough; do not add a redundant "command failed" line.

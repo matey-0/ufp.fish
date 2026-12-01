@@ -4,6 +4,12 @@ function ufp_cmd_install --description 'Install packages'
         return 2
     end
 
+    # The TUI needs a terminal and live probes, so dry-run stays as-is.
+    if test "$UFP_TUI" = 1; and test "$UFP_DRY_RUN" != 1; and ufp_multi_enabled; and ufp_interactive
+        ufp_tui_install $argv
+        return $status
+    end
+
     if not ufp_multi_enabled
         ufp_require_verb install; or return
         set -l active (ufp_backend_name)
@@ -45,7 +51,7 @@ function ufp_cmd_install --description 'Install packages'
 
         set -l record (ufp_choose install $pkg $records)
         if test -z "$record"
-            ufp_ui error 'aborted'
+            ufp_ui error aborted
             return 1
         end
         set -a selected $record

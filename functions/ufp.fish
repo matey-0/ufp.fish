@@ -14,6 +14,7 @@ function ufp --description 'Unified Fish Packager'
     set -g UFP_BACKENDS $__UFP_DEFAULT_BACKENDS
     set -g UFP_PRIORITY $__UFP_DEFAULT_PRIORITY
     set -g UFP_PROMPT $__UFP_DEFAULT_PROMPT
+    set -g UFP_TUI $__UFP_DEFAULT_TUI
     set -g UFP_FLATPAK_SCOPE $__UFP_DEFAULT_FLATPAK_SCOPE
     set -g UFP_AUR $__UFP_DEFAULT_AUR
 
@@ -103,6 +104,10 @@ function ufp --description 'Unified Fish Packager'
                     # ufp already passes --needed where the backend supports it.
                 case --extras
                     set -g UFP_EXTRAS_ON_UPGRADE 1
+                case --tui
+                    set -g UFP_TUI 1
+                case --no-tui
+                    set -g UFP_TUI 0
                 case --flatpak
                     set -g UFP_BACKEND flatpak
                 case -B --backend
@@ -153,6 +158,10 @@ function ufp --description 'Unified Fish Packager'
                     # ufp already passes --needed where the backend supports it.
                 case --extras
                     set -g UFP_EXTRAS_ON_UPGRADE 1
+                case --tui
+                    set -g UFP_TUI 1
+                case --no-tui
+                    set -g UFP_TUI 0
                 case --flatpak
                     set -g UFP_BACKEND flatpak
                 case -B --backend

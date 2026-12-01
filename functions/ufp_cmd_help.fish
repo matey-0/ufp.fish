@@ -4,13 +4,13 @@ function ufp_cmd_help --description 'Show help'
     if test -n "$topic"
         switch $topic
             case install
-                printf '%s\n' 'Usage: ufp install [--no-aur|--aur] <pkg...>' '' 'Install one or more packages. When several backends have a package, ufp asks where to install it. On Arch, paru/yay is used automatically when installed; --no-aur uses pacman only and --aur requires the helper.'
+                printf '%s\n' 'Usage: ufp install [--no-aur|--aur] [--tui] <pkg...>' '' 'Install one or more packages. When several backends have a package, ufp asks where to install it. On Arch, paru/yay is used automatically when installed; --no-aur uses pacman only and --aur requires the helper. With --tui, pick the backend first and offer to check the others when a package is missing.'
                 return 0
             case remove
                 printf '%s\n' 'Usage: ufp remove [--purge] <pkg...>' '' 'Remove packages from the backend that owns them. --purge also removes configuration files where supported.'
                 return 0
             case search
-                printf '%s\n' 'Usage: ufp search <term...>' '' 'Search every available backend (native, Flatpak, Nix).'
+                printf '%s\n' 'Usage: ufp search [--tui] <term...>' '' 'Search every available backend (native, Flatpak, Nix). Results are grouped by backend and truncated to the terminal width; --verbose shows backend diagnostics. With --tui, pick one backend first and offer to check the others when it has no matches.'
                 return 0
             case info
                 printf '%s\n' 'Usage: ufp info <pkg...>' '' 'Show detailed package information from every backend that has it.'
@@ -75,6 +75,8 @@ function ufp_cmd_help --description 'Show help'
         '  -B, --backend NAME   Force one backend: auto, native, arch, debian,' \
         '                       fedora, gentoo, suse, alpine, macos, flatpak, nix' \
         '      --extras         Run enabled extras after upgrade' \
+        '      --tui            Pick a backend interactively (install, search)' \
+        '      --no-tui         Disable interactive backend picking' \
         '  -h, --help           Show help' \
         '  -v, --version        Show version' \
         '' \

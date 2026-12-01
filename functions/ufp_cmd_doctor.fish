@@ -19,6 +19,7 @@ function ufp_cmd_doctor --description 'Diagnose the ufp environment'
     printf '%-14s %s\n' 'config' $UFP_CONFIG
     printf '%-14s %s\n' 'dry-run' $UFP_DRY_RUN
     printf '%-14s %s\n' 'assume-yes' $UFP_ASSUME_YES
+    printf '%-14s %s\n' 'tui' $UFP_TUI
 
     if command -q id; and test (id -u) = 0
         printf '%-14s %s\n' 'privileges' 'root'

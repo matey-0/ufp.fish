@@ -19,6 +19,7 @@ fisher install matey-0/ufp.fish
 ufp install neovim
 ufp remove old-app
 ufp search ripgrep
+ufp --tui install neovim   # choose a backend first
 ufp info neovim
 ufp update           # upgrade everything
 ufp upgrade          # full system upgrade

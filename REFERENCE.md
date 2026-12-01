@@ -6,9 +6,9 @@ Command, option, config, and exit code details for ufp 2.x.
 
 | Command | What it does |
 | --- | --- |
-| `ufp install <pkg...>` | Install packages; asks which backend when several match |
+| `ufp install <pkg...>` | Install packages; asks which backend when several match (`--tui` picks first) |
 | `ufp remove <pkg...>` | Remove packages from the backend that owns them; `--purge` also removes config where supported |
-| `ufp search <term...>` | Search every available backend (compact, grouped results) |
+| `ufp search <term...>` | Search every available backend (compact, grouped results; `--tui` picks one first) |
 | `ufp info <pkg...>` | Show details from every backend that has the package |
 | `ufp update [pkg...]` | Upgrade all packages on every backend, or only the named ones |
 | `ufp upgrade` | Full system upgrade on every backend (no arguments) |
@@ -41,6 +41,8 @@ Command, option, config, and exit code details for ufp 2.x.
 | `--flatpak` | Use the Flatpak backend |
 | `-B`, `--backend NAME` | Force one backend: `auto`, `native`, `arch`, `debian`, `fedora`, `gentoo`, `suse`, `alpine`, `macos`, `flatpak`, `nix` |
 | `--extras` | Run the configured extras after `upgrade` |
+| `--tui` | Pick a backend interactively before `install` or `search` |
+| `--no-tui` | Disable interactive backend picking (overrides `UFP_TUI`) |
 | `--` | Stop option parsing (package names starting with `-`) |
 | `-h`, `--help` | Help |
 | `-v`, `--version` | Version |
@@ -66,12 +68,19 @@ ufp install some-aur-pkg       # Arch: paru/yay (AUR) when installed
 ufp --no-aur install neovim    # Arch: force pacman only
 ufp -B nix install ripgrep     # force the Nix backend
 ufp --backend flatpak install org.example.App
+ufp --tui install neovim       # choose Native, Nix, or Flatpak first
+ufp --tui search ripgrep       # choose a backend, then offer the others
 ufp extras --all
 ufp doctor
 ```
 
 Search results are grouped by backend and truncated to the terminal width. Noisy backend diagnostics
 (for example Nix evaluation warnings) are hidden; use `--verbose` to see them.
+
+`--tui` is opt-in for now. It shows a short backend menu (`Native`, `Nix`, `Flatpak`, plus
+`All backends`) before looking up the package. If the chosen backend has nothing, ufp offers to check
+the remaining backends. The menu uses `j`/`k` and Enter, or the number keys; `q` cancels. On a
+non-TTY or with `--yes`, `--tui` is ignored and the normal non-interactive path runs.
 
 ## Extras
 
@@ -107,6 +116,7 @@ set -g UFP_HBLOCK_LIST $HOME/.config/hblock/deny.list
 set -g UFP_PRIORITY 'native flatpak nix'  # menu order / non-interactive choice
 # set -g UFP_BACKENDS 'flatpak nix'       # only consider these backends
 set -g UFP_PROMPT auto            # auto | always | never
+set -g UFP_TUI 0                  # 1 enables the backend picker by default
 set -g UFP_FLATPAK_SCOPE system   # system | user
 set -g UFP_AUR 1                  # Arch: use paru/yay (and the AUR) when installed
 ```

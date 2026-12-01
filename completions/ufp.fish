@@ -31,6 +31,8 @@ complete -c ufp -l no-aur -d 'Use pacman only (skip the AUR)'
 complete -c ufp -l flatpak -d 'Use the Flatpak backend'
 complete -c ufp -s B -l backend -r -a 'auto native arch debian fedora gentoo suse alpine macos flatpak nix' -d 'Override the backend'
 complete -c ufp -l extras -d 'Run enabled extras after upgrade'
+complete -c ufp -l tui -d 'Pick a backend interactively'
+complete -c ufp -l no-tui -d 'Disable interactive backend picking'
 complete -c ufp -s h -l help -d 'Show help'
 complete -c ufp -s v -l version -d 'Show version'
 
