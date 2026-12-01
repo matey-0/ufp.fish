@@ -8,7 +8,7 @@ Command, option, config, and exit code details for ufp 2.x.
 | --- | --- |
 | `ufp install <pkg...>` | Install packages; asks which backend when several match (`--tui` picks first) |
 | `ufp remove <pkg...>` | Remove packages from the backend that owns them; `--purge` also removes config where supported |
-| `ufp search <term...>` | Search every available backend (compact, grouped results; `--tui` picks one first) |
+| `ufp search <term...>` | Search every available backend (compact colourised table; `--tui` picks one first) |
 | `ufp info <pkg...>` | Show details from every backend that has the package |
 | `ufp update [pkg...]` | Upgrade all packages on every backend, or only the named ones |
 | `ufp upgrade` | Full system upgrade on every backend (no arguments) |

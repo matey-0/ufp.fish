@@ -414,11 +414,21 @@ set -g __test_out (ufp_truncate 'abcdefghij' 6)
 __assert_output 'abcde…' 'search: truncate'
 
 __reset
+set -g UFP_COLOR always
+set -g __test_out (ufp_ui dim 'dimmed' 2>&1)
+__assert_contains 'dimmed' 'ui: dim uses a valid style'
+__assert_status 0 'ui: dim status'
+
+__reset
 set -g COLUMNS 100
 set -l search_record (ufp_record arch tuna 1.0 extra 'A package')
-set -g __test_out (ufp_search_render arch $search_record)
-__assert_contains 'arch (extra)' 'search: render heading'
+set -l nix_record (ufp_record nix tuna 1.0 nixpkgs 'A package')
+set -g __test_out (ufp_search_render $search_record $nix_record)
+__assert_contains 'Package' 'search: render header'
+__assert_contains 'Source' 'search: render source column'
+__assert_contains 'Repo' 'search: render repo column'
 __assert_contains 'tuna' 'search: render row'
+__assert_contains 'A package' 'search: render description'
 
 # A fake backend exercises the capture/parse/render path without a TTY.
 __reset

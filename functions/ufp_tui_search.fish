@@ -53,6 +53,7 @@ function ufp_tui_search --description 'Interactive backend-first search'
 
     while true
         ufp_ui step (ufp_tui_backend_label $selected)
+        printf '\n'
         ufp_search_backend --multi $selected $terms
         set -l st $status
 
@@ -85,6 +86,7 @@ function ufp_tui_search --description 'Interactive backend-first search'
             # Check every remaining backend so the user sees the full picture.
             for backend in $remaining
                 ufp_ui step (ufp_tui_backend_label $backend)
+                printf '\n'
                 ufp_search_backend --multi $backend $terms
                 set st $status
                 if test $st -eq 0

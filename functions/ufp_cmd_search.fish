@@ -41,8 +41,10 @@ function ufp_cmd_search --description 'Search for packages'
 
     set -l term (string join ' ' -- $argv)
     test $multi = 1; and ufp_ui dim "searching for '$term' in "(string join ', ' -- $backends)
+    test $multi = 1; and printf '\n'
 
     set -g __UFP_SEARCH_PRINTED 0
+    set -l records
     set -l total 0
     set -l matched 0
     set -l rc 0
@@ -52,23 +54,36 @@ function ufp_cmd_search --description 'Search for packages'
             continue
         end
 
-        if test $multi = 1
-            ufp_search_backend --multi $backend $argv
-        else
-            ufp_search_backend $backend $argv
-        end
+        set -l multi_flag
+        test $multi = 1; and set multi_flag --multi
+
+        ufp_search_records $multi_flag $backend $argv
         set -l st $status
 
         if test $st -eq 0
+            set -a records $__UFP_SEARCH_RECORDS
             set total (math $total + $__UFP_SEARCH_TOTAL)
             set matched (math $matched + 1)
         else if test $st -eq 1
             # The backend succeeded but had nothing to show.
+        else if test $st -eq 2
+            # Unknown format: show it as the backend printed it.
+            ufp_ui step "$backend"
+            printf '%s\n' $__UFP_SEARCH_RAW
+            set total (math $total + $__UFP_SEARCH_TOTAL)
+            set matched (math $matched + 1)
+            set -g __UFP_SEARCH_PRINTED 1
         else if test $st -eq 4; and test $multi = 1
             set rc 4
         else if test $multi = 0
             return $st
         end
+    end
+
+    if test (count $records) -gt 0
+        test "$__UFP_SEARCH_PRINTED" = 1; and printf '\n'
+        ufp_search_render $records
+        set -g __UFP_SEARCH_PRINTED 1
     end
 
     test "$__UFP_SEARCH_PRINTED" = 1; and printf '\n'

@@ -22,7 +22,7 @@ function ufp_ui --description 'Print a styled ufp message'
         case step
             set color magenta
         case dim
-            set color br_black
+            set color ''
     end
 
     set -l fd 1
@@ -45,7 +45,11 @@ function ufp_ui --description 'Print a styled ufp message'
     set -l open ''
     set -l close ''
     if test $enabled = 1
-        set open (set_color $color)
+        if test "$kind" = dim
+            set open (set_color --dim)
+        else
+            set open (set_color $color)
+        end
         set close (set_color normal)
     end
 

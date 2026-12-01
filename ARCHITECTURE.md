@@ -37,7 +37,7 @@ Core helpers:
 | `ufp_candidates` | Probe every available backend and collect records |
 | `ufp_choose` | Numbered menu; silent when one match; priority when non-interactive |
 | `ufp_record` | Tab-separated `backend<TAB>id<TAB>version<TAB>origin<TAB>description` |
-| `ufp_search_parse` / `ufp_search_render` / `ufp_search_backend` / `ufp_truncate` | Normalize search output and render it as a compact table |
+| `ufp_search_parse` / `ufp_search_records` / `ufp_search_render` / `ufp_search_backend` / `ufp_truncate` | Normalize search output and render it as a compact table |
 | `ufp_tui_pick` / `ufp_tui_search` / `ufp_tui_install` | Opt-in backend-first interactive flow |
 | `ufp_flatpak_scope` / `ufp_flatpak_remote` / `ufp_flatpak_ensure_remote` | Flatpak installation handling |
 | `ufp_require_verb` | Fails with exit 3 if the verb is unsupported |
@@ -126,9 +126,10 @@ menu (`i` shows backend info, `q` aborts). On a non-TTY, with `UFP_PROMPT=never`
 it takes the first record (the `UFP_PRIORITY` order) and prints which one it used.
 
 `search` captures each backend's stdout and stderr separately. stdout is normalized into records by
-`ufp_search_parse` and rendered by `ufp_search_render`; successful stderr diagnostics (Nix evaluation
-warnings, metadata refresh chatter) are hidden unless `--verbose` is set. A backend that finds no
-matches is not treated as a failure in multi-backend mode.
+`ufp_search_parse` and rendered by `ufp_search_render` as one colourised table with
+`Package`, `Version`, `Source`, `Repo`, and `Description` columns; successful stderr diagnostics
+(Nix evaluation warnings, metadata refresh chatter) are hidden unless `--verbose` is set. A backend
+that finds no matches is not treated as a failure in multi-backend mode.
 
 `--tui` (or `UFP_TUI=1`) switches `install` and `search` to a backend-first flow. `ufp_tui_pick`
 draws a short single-key menu (`j`/`k`, digits, Enter, `q`); it falls back to a numbered prompt when
