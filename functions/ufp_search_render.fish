@@ -75,7 +75,7 @@ function ufp_search_render --description 'Render search records as a uniform tab
     if test $enabled = 1
         set bold (set_color --bold)
         set dim (set_color --dim)
-        set header_style (set_color --bold cyan)
+        set header_style (set_color --bold green)
         set cyan (set_color cyan)
         set magenta (set_color magenta)
         set reset (set_color normal)

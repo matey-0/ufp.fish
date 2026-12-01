@@ -15,6 +15,7 @@ function ufp --description 'Unified Fish Packager'
     set -g UFP_PRIORITY $__UFP_DEFAULT_PRIORITY
     set -g UFP_PROMPT $__UFP_DEFAULT_PROMPT
     set -g UFP_TUI $__UFP_DEFAULT_TUI
+    set -g UFP_SEARCH_LIMIT $__UFP_DEFAULT_SEARCH_LIMIT
     set -g UFP_FLATPAK_SCOPE $__UFP_DEFAULT_FLATPAK_SCOPE
     set -g UFP_AUR $__UFP_DEFAULT_AUR
 

@@ -25,6 +25,7 @@ function ufp_config_load --description 'Source the user config once and remember
     set -g __UFP_DEFAULT_AUR $UFP_AUR
     set -g __UFP_DEFAULT_PROMPT $UFP_PROMPT
     set -g __UFP_DEFAULT_TUI $UFP_TUI
+    set -g __UFP_DEFAULT_SEARCH_LIMIT $UFP_SEARCH_LIMIT
     set -g __UFP_DEFAULT_FLATPAK_SCOPE $UFP_FLATPAK_SCOPE
     return 0
 end

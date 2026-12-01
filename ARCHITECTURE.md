@@ -128,8 +128,9 @@ it takes the first record (the `UFP_PRIORITY` order) and prints which one it use
 `search` captures each backend's stdout and stderr separately. stdout is normalized into records by
 `ufp_search_parse` and rendered by `ufp_search_render` as one colourised table with
 `Package`, `Version`, `Source`, `Repo`, and `Description` columns; successful stderr diagnostics
-(Nix evaluation warnings, metadata refresh chatter) are hidden unless `--verbose` is set. A backend
-that finds no matches is not treated as a failure in multi-backend mode.
+(Nix evaluation warnings, metadata refresh chatter) are hidden unless `--verbose` is set. Results are
+capped at `UFP_SEARCH_LIMIT` per backend (default 25; `0` shows all). A backend that finds no matches
+is not treated as a failure in multi-backend mode.
 
 `--tui` (or `UFP_TUI=1`) switches `install` and `search` to a backend-first flow. `ufp_tui_pick`
 draws a short single-key menu (`j`/`k`, digits, Enter, `q`); it falls back to a numbered prompt when

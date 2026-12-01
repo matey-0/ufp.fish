@@ -16,4 +16,5 @@ set -q UFP_PRIORITY; or set -g UFP_PRIORITY 'native flatpak nix'
 set -q UFP_AUR; or set -g UFP_AUR 1
 set -q UFP_PROMPT; or set -g UFP_PROMPT auto
 set -q UFP_TUI; or set -g UFP_TUI 0
+set -q UFP_SEARCH_LIMIT; or set -g UFP_SEARCH_LIMIT 25
 set -q UFP_FLATPAK_SCOPE; or set -g UFP_FLATPAK_SCOPE system

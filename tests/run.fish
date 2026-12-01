@@ -71,6 +71,7 @@ function __reset
     set -g UFP_PRIORITY 'native flatpak nix'
     set -g UFP_PROMPT auto
     set -g UFP_TUI 0
+    set -g UFP_SEARCH_LIMIT 25
     set -g UFP_FLATPAK_SCOPE system
     set -g UFP_PURGE 0
     set -g UFP_AUR 0
@@ -90,6 +91,7 @@ function __reset
     set -g __UFP_DEFAULT_PRIORITY 'native flatpak nix'
     set -g __UFP_DEFAULT_PROMPT auto
     set -g __UFP_DEFAULT_TUI 0
+    set -g __UFP_DEFAULT_SEARCH_LIMIT 25
     set -g __UFP_DEFAULT_FLATPAK_SCOPE system
     set -g __UFP_DEFAULT_AUR 0
     set -e __UFP_FAMILY
@@ -452,6 +454,40 @@ __assert_contains 'Thread and IRQ affinity' 'search: keeps descriptions'
 __assert_status 0 'search: formatted status'
 functions -e ufp_backend_zzz
 set -e COLUMNS
+
+# Large searches are capped per backend; UFP_SEARCH_LIMIT=0 disables the cap.
+__reset
+set -g __UFP_FAMILY arch
+set -g UFP_SEARCH_LIMIT 2
+set -g __UFP_DEFAULT_SEARCH_LIMIT 2
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+printf '%s\n' \
+    '#!/bin/sh' \
+    'case "$1" in' \
+    '    -Ss)' \
+    "        printf 'extra/a 1.0 x\\n    A\\nextra/b 1.0 x\\n    B\\nextra/c 1.0 x\\n    C\\n'" \
+    '        ;;' \
+    'esac' \
+    'exit 0' >$__test_bin/pacman
+chmod +x $__test_bin/pacman
+__run_path --backend arch search test
+__assert_contains 'Package' 'search: limit keeps table'
+__assert_contains 'showing 2 of 3 results' 'search: limit summary'
+__assert_contains 'limit: 2 per backend' 'search: limit note'
+__assert_status 0 'search: limit status'
+
+# Zero disables the cap.
+__reset
+set -g __UFP_FAMILY arch
+set -g UFP_SEARCH_LIMIT 0
+set -g __UFP_DEFAULT_SEARCH_LIMIT 0
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+__run_path --backend arch search test
+__assert_contains '3 results from 1 backend' 'search: zero limit shows all'
+__assert_status 0 'search: zero limit status'
+command rm -f $__test_bin/pacman
 
 # --- TUI --------------------------------------------------------------------
 __reset

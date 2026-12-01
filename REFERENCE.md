@@ -117,6 +117,7 @@ set -g UFP_PRIORITY 'native flatpak nix'  # menu order / non-interactive choice
 # set -g UFP_BACKENDS 'flatpak nix'       # only consider these backends
 set -g UFP_PROMPT auto            # auto | always | never
 set -g UFP_TUI 0                  # 1 enables the backend picker by default
+set -g UFP_SEARCH_LIMIT 25        # max results shown per backend; 0 shows all
 set -g UFP_FLATPAK_SCOPE system   # system | user
 set -g UFP_AUR 1                  # Arch: use paru/yay (and the AUR) when installed
 ```

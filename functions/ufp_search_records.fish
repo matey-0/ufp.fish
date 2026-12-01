@@ -9,8 +9,17 @@ function ufp_search_records --description 'Search one backend and store normaliz
     set -e argv[1]
 
     set -g __UFP_SEARCH_TOTAL 0
+    set -g __UFP_SEARCH_SHOWN 0
+    set -g __UFP_SEARCH_LIMITED 0
     set -g __UFP_SEARCH_RECORDS
     set -g __UFP_SEARCH_RAW
+    set -g __UFP_SEARCH_LIMIT_USED 0
+
+    set -l limit 25
+    if set -q UFP_SEARCH_LIMIT; and string match -qr '^[0-9]+$' -- "$UFP_SEARCH_LIMIT"
+        set limit $UFP_SEARCH_LIMIT
+    end
+    set -g __UFP_SEARCH_LIMIT_USED $limit
 
     set -l tmpdir $TMPDIR
     test -n "$tmpdir"; or set tmpdir /tmp
@@ -58,13 +67,27 @@ function ufp_search_records --description 'Search one backend and store normaliz
 
     set -l result 1
     if test (count $records) -gt 0
-        set -g __UFP_SEARCH_RECORDS $records
         set -g __UFP_SEARCH_TOTAL (count $records)
+        set -g __UFP_SEARCH_SHOWN (count $records)
+        if test $limit -gt 0; and test (count $records) -gt $limit
+            set -g __UFP_SEARCH_RECORDS $records[1..$limit]
+            set -g __UFP_SEARCH_SHOWN $limit
+            set -g __UFP_SEARCH_LIMITED 1
+        else
+            set -g __UFP_SEARCH_RECORDS $records
+        end
         set result 0
     else if test (count $raw) -gt 0
         # Unknown format: let the caller decide how to present it.
-        set -g __UFP_SEARCH_RAW $raw
         set -g __UFP_SEARCH_TOTAL (count $raw)
+        set -g __UFP_SEARCH_SHOWN (count $raw)
+        if test $limit -gt 0; and test (count $raw) -gt $limit
+            set -g __UFP_SEARCH_RAW $raw[1..$limit]
+            set -g __UFP_SEARCH_SHOWN $limit
+            set -g __UFP_SEARCH_LIMITED 1
+        else
+            set -g __UFP_SEARCH_RAW $raw
+        end
         set result 2
     end
 

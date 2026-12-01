@@ -46,7 +46,9 @@ function ufp_cmd_search --description 'Search for packages'
     set -g __UFP_SEARCH_PRINTED 0
     set -l records
     set -l total 0
+    set -l shown_total 0
     set -l matched 0
+    set -l limited 0
     set -l rc 0
 
     for backend in $backends
@@ -63,6 +65,8 @@ function ufp_cmd_search --description 'Search for packages'
         if test $st -eq 0
             set -a records $__UFP_SEARCH_RECORDS
             set total (math $total + $__UFP_SEARCH_TOTAL)
+            set shown_total (math $shown_total + $__UFP_SEARCH_SHOWN)
+            test "$__UFP_SEARCH_LIMITED" = 1; and set limited 1
             set matched (math $matched + 1)
         else if test $st -eq 1
             # The backend succeeded but had nothing to show.
@@ -71,6 +75,8 @@ function ufp_cmd_search --description 'Search for packages'
             ufp_ui step "$backend"
             printf '%s\n' $__UFP_SEARCH_RAW
             set total (math $total + $__UFP_SEARCH_TOTAL)
+            set shown_total (math $shown_total + $__UFP_SEARCH_SHOWN)
+            test "$__UFP_SEARCH_LIMITED" = 1; and set limited 1
             set matched (math $matched + 1)
             set -g __UFP_SEARCH_PRINTED 1
         else if test $st -eq 4; and test $multi = 1
@@ -95,7 +101,12 @@ function ufp_cmd_search --description 'Search for packages'
         test $total -eq 1; and set result_word result
         set -l backend_word backends
         test $matched -eq 1; and set backend_word backend
-        ufp_ui dim "$total $result_word from $matched $backend_word"
+        if test $limited = 1
+            ufp_ui dim "showing $shown_total of $total $result_word from $matched $backend_word"
+            ufp_ui dim "limit: $__UFP_SEARCH_LIMIT_USED per backend (set UFP_SEARCH_LIMIT=0 to show all)"
+        else
+            ufp_ui dim "$total $result_word from $matched $backend_word"
+        end
     end
 
     return $rc

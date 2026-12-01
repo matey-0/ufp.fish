@@ -46,7 +46,9 @@ function ufp_tui_search --description 'Interactive backend-first search'
 
     set -g __UFP_SEARCH_PRINTED 0
     set -l total 0
+    set -l shown_total 0
     set -l matched 0
+    set -l limited 0
     set -l selected $backends[$choice]
     set -l remaining $backends
     set -e remaining[$choice]
@@ -59,6 +61,8 @@ function ufp_tui_search --description 'Interactive backend-first search'
 
         if test $st -eq 0
             set total (math $total + $__UFP_SEARCH_TOTAL)
+            set shown_total (math $shown_total + $__UFP_SEARCH_SHOWN)
+            test "$__UFP_SEARCH_LIMITED" = 1; and set limited 1
             set matched (math $matched + 1)
             break
         else if test $st -eq 4
@@ -91,6 +95,8 @@ function ufp_tui_search --description 'Interactive backend-first search'
                 set st $status
                 if test $st -eq 0
                     set total (math $total + $__UFP_SEARCH_TOTAL)
+                    set shown_total (math $shown_total + $__UFP_SEARCH_SHOWN)
+                    test "$__UFP_SEARCH_LIMITED" = 1; and set limited 1
                     set matched (math $matched + 1)
                 else if test $st -eq 4
                     return 4
@@ -112,7 +118,12 @@ function ufp_tui_search --description 'Interactive backend-first search'
         test $total -eq 1; and set result_word result
         set -l backend_word backends
         test $matched -eq 1; and set backend_word backend
-        ufp_ui dim "$total $result_word from $matched $backend_word"
+        if test $limited = 1
+            ufp_ui dim "showing $shown_total of $total $result_word from $matched $backend_word"
+            ufp_ui dim "limit: $__UFP_SEARCH_LIMIT_USED per backend (set UFP_SEARCH_LIMIT=0 to show all)"
+        else
+            ufp_ui dim "$total $result_word from $matched $backend_word"
+        end
     end
 
     return 0
