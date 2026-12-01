@@ -1,12 +1,15 @@
 # ufp
 
-**Unified Fish Packager** — one small front end for the native package managers on Linux and macOS.
+**Unified Fish Packager** — one small front end for the native package managers, Flatpak, and Nix.
 
-`ufp` detects your distribution, picks the right backend, and gives you the same verbs everywhere:
-`install`, `remove`, `search`, `info`, `update`, `upgrade`, `clean`, `autoremove`, `list`, `owns`,
-`refresh`, `rollback`, `firmware`, and a few optional extras.
+`ufp` detects your distribution, gives you the same verbs everywhere, and treats Flatpak and Nix as
+first-class backends: `install`, `remove`, `search`, `info`, `update`, `upgrade`, `clean`,
+`autoremove`, `list`, `owns`, `refresh`, `rollback`, `firmware`, and a few optional extras.
 
-> This is ufp 2.0 — a full rewrite. The old `__ufp_*` helpers, the silent Flatpak fallback, and the
+When more than one backend has a package, `ufp install` and `ufp remove` show the candidates and ask
+where it should come from or go. Search, info, update, and upgrade use every available backend.
+
+> This is ufp 2.1 — a full rewrite. The old `__ufp_*` helpers, the silent Flatpak fallback, and the
 > git-repo updater are gone. See [Migrating from 1.x](#migrating-from-1x).
 
 ## Install
@@ -29,28 +32,30 @@ each backend simply calls the package manager that is already on your system.
 | openSUSE Tumbleweed/Leap, SLES | `zypper` | `upgrade` uses `zypper dup` |
 | Alpine, postmarketOS | `apk` | |
 | macOS | `brew` | |
-| Flatpak (any distro) | `flatpak` | Explicit only: `--flatpak` or `--backend flatpak` |
+| Flatpak (any distro) | `flatpak` | First-class; system scope by default |
+| Nix (any distro) | `nix` | `nix profile` against `nixpkgs` |
 
 Detection reads `/etc/os-release` (`ID`, then `ID_LIKE`) and falls back to probing for package-manager
-binaries. Derivatives of a supported family should just work.
+binaries. Derivatives of a supported family should just work. An unrecognised OS does not abort:
+Flatpak and Nix remain usable on their own.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `ufp install <pkg...>` | Install packages |
-| `ufp remove <pkg...>` | Remove packages; `--purge` also removes config where supported |
-| `ufp search <term...>` | Search the active backend |
-| `ufp info <pkg...>` | Show package details |
-| `ufp update [pkg...]` | Refresh metadata and upgrade all packages, or only the named ones |
-| `ufp upgrade` | Full system upgrade (no arguments) |
+| `ufp install <pkg...>` | Install packages; asks which backend when several match |
+| `ufp remove <pkg...>` | Remove packages from the backend that owns them; `--purge` also removes config where supported |
+| `ufp search <term...>` | Search every available backend |
+| `ufp info <pkg...>` | Show details from every backend that has the package |
+| `ufp update [pkg...]` | Upgrade all packages on every backend, or only the named ones |
+| `ufp upgrade` | Full system upgrade on every backend (no arguments) |
 | `ufp clean` | Clear package caches |
 | `ufp autoremove` | Remove unused dependencies |
 | `ufp orphans` | List orphaned packages |
 | `ufp list` | List installed packages |
 | `ufp owns <path>` | Show which package owns a path |
 | `ufp refresh` | Refresh package metadata only |
-| `ufp rollback` | Undo the last transaction (Fedora today) |
+| `ufp rollback` | Undo the last transaction (Fedora `dnf`, Nix profile) |
 | `ufp firmware` | Update firmware with `fwupdmgr` |
 | `ufp extras [name\|--all]` | List or run optional extras |
 | `ufp doctor` | Show detected OS, backend, capabilities, and available tools |
@@ -70,7 +75,7 @@ binaries. Derivatives of a supported family should just work.
 | `--purge` | Remove configuration files too (`remove`) |
 | `--aur` | Use the AUR helper for installs/updates (`arch`) |
 | `--flatpak` | Use the Flatpak backend |
-| `--backend NAME` | Override detection: `arch`, `debian`, `fedora`, `gentoo`, `suse`, `alpine`, `macos`, `flatpak` |
+| `-B`, `--backend NAME` | Force one backend: `auto`, `native`, `arch`, `debian`, `fedora`, `gentoo`, `suse`, `alpine`, `macos`, `flatpak`, `nix` |
 | `--extras` | Run the configured extras after `upgrade` |
 | `--` | Stop option parsing (package names starting with `-`) |
 | `-h`, `--help` | Help |
@@ -83,17 +88,18 @@ Short aliases kept from 1.x: `-i install`, `-r remove`, `-s search`, `-q info`, 
 ## Examples
 
 ```fish
-ufp install neovim ripgrep
+ufp install neovim ripgrep     # prompts if more than one backend has it
 ufp remove --purge old-app
-ufp search ripgrep
-ufp info neovim
-ufp update                     # refresh + upgrade everything
+ufp search ripgrep             # native + Flatpak + Nix
+ufp info neovim                # every backend that has it
+ufp update                     # upgrade everything, everywhere
 ufp update neovim              # upgrade just neovim
-ufp upgrade                    # full system upgrade
+ufp upgrade                    # full system upgrade on every backend
 ufp upgrade --extras           # full upgrade, then configured extras
 ufp --dry-run upgrade          # show exactly what would run
-ufp --yes upgrade              # non-interactive
+ufp --yes upgrade              # non-interactive, first backend wins
 ufp --aur install some-aur-pkg # Arch: use paru/yay
+ufp -B nix install ripgrep     # force the Nix backend
 ufp --backend flatpak install org.example.App
 ufp extras --all
 ufp doctor
@@ -107,7 +113,7 @@ Extras are opt-in and never run implicitly (except with `ufp upgrade --extras`):
 | --- | --- |
 | `distrobox` | Enter every distrobox and run `ufp update` inside it |
 | `flatpak` | `flatpak update` |
-| `nix` | `nix-channel --update` (when available) + `nix profile upgrade --all` |
+| `nix` | `nix-channel --update` (when available) + `nix profile upgrade --impure --all` |
 | `hblock` | `hblock -S <list>` to refresh filter lists |
 | `fisher` | `fisher update` |
 
@@ -129,8 +135,16 @@ set -g UFP_COLOR auto          # auto | always | never
 set -g UFP_LOG_LEVEL info      # info | error | off
 set -g UFP_EXTRAS distrobox flatpak nix hblock fisher
 set -g UFP_HBLOCK_LIST $HOME/.config/hblock/deny.list
-# set -g UFP_BACKEND flatpak   # force a backend
+# set -g UFP_BACKEND flatpak      # force one backend
+set -g UFP_PRIORITY 'native flatpak nix'  # menu order / non-interactive choice
+# set -g UFP_BACKENDS 'flatpak nix'       # only consider these backends
+set -g UFP_PROMPT auto            # auto | always | never
+set -g UFP_FLATPAK_SCOPE system   # system | user
 ```
+
+When `UFP_PROMPT` is `auto`, ufp prompts only on a TTY and only when more than one backend has the
+package. Non-interactive runs (pipes, CI, `--yes`) pick the first backend in `UFP_PRIORITY` and say
+which one they used.
 
 Logs are appended to `$XDG_STATE_HOME/ufp/ufp.log` (default `~/.local/state/ufp/ufp.log`).
 
@@ -147,9 +161,14 @@ Logs are appended to `$XDG_STATE_HOME/ufp/ufp.log` (default `~/.local/state/ufp/
 ## How it works
 
 `ufp` is a thin dispatcher: it parses global options, resolves a command, and calls
-`ufp_cmd_<command>`. Commands check a capability list exposed by the active backend, then call
-`ufp_backend_<family>`, which implements a fixed set of verbs. Every external command goes through
-`ufp_run`, which handles `sudo` caching, `--dry-run`, logging, and real exit-status propagation.
+`ufp_cmd_<command>`. In single-backend mode a command checks a capability list exposed by the active
+backend, then calls `ufp_backend_<family>`, which implements a fixed set of verbs.
+
+In multi-backend mode (`UFP_BACKEND` empty or `auto`), commands ask `ufp_backends` which adapters are
+available, probe each with `ufp_probe`/`ufp_owned`, and either pick the only match silently or call
+`ufp_choose` for a numbered menu. The chosen records are grouped by backend and dispatched. Every
+external mutation goes through `ufp_run`, which handles `sudo` caching, `--dry-run`, logging, and
+real exit-status propagation.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the backend contract and how to add a distribution.
 
@@ -180,6 +199,10 @@ Real package operations still deserve a manual check on each distribution.
 | `ufp -b` | `ufp rollback` |
 | `ufp -p` (never implemented) | `ufp refresh` |
 | `ufp -U` repo updater | removed |
+
+The old `-B native|flatpak|nix` escape hatch now exists as `-B`/`--backend`. Flatpak and Nix are no
+longer hidden extras: they are probed alongside the native manager and appear in the install/remove
+menu.
 
 ## License
 

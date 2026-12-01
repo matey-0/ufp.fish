@@ -4,22 +4,22 @@ function ufp_cmd_help --description 'Show help'
     if test -n "$topic"
         switch $topic
             case install
-                printf '%s\n' 'Usage: ufp install [--aur] <pkg...>' '' 'Install one or more packages. On Arch, --aur uses paru/yay.'
+                printf '%s\n' 'Usage: ufp install [--aur] <pkg...>' '' 'Install one or more packages. When several backends have a package, ufp asks where to install it. On Arch, --aur uses paru/yay.'
                 return 0
             case remove
-                printf '%s\n' 'Usage: ufp remove [--purge] <pkg...>' '' 'Remove packages. --purge also removes configuration files where supported.'
+                printf '%s\n' 'Usage: ufp remove [--purge] <pkg...>' '' 'Remove packages from the backend that owns them. --purge also removes configuration files where supported.'
                 return 0
             case search
-                printf '%s\n' 'Usage: ufp search <term...>' '' 'Search the active backend for packages.'
+                printf '%s\n' 'Usage: ufp search <term...>' '' 'Search every available backend (native, Flatpak, Nix).'
                 return 0
             case info
-                printf '%s\n' 'Usage: ufp info <pkg...>' '' 'Show detailed package information.'
+                printf '%s\n' 'Usage: ufp info <pkg...>' '' 'Show detailed package information from every backend that has it.'
                 return 0
             case update
-                printf '%s\n' 'Usage: ufp update [pkg...]' '' 'Refresh metadata and upgrade all installed packages, or only the named ones.'
+                printf '%s\n' 'Usage: ufp update [pkg...]' '' 'Refresh metadata and upgrade all installed packages, or only the named ones, on every backend.'
                 return 0
             case upgrade
-                printf '%s\n' 'Usage: ufp upgrade [--extras]' '' 'Perform a full system upgrade. --extras also runs the configured extras.'
+                printf '%s\n' 'Usage: ufp upgrade [--extras]' '' 'Perform a full system upgrade on every backend. --extras also runs the configured extras.'
                 return 0
             case extras
                 printf '%s\n' 'Usage: ufp extras [name|--all]' '' 'List extras, run one by name, or run all configured extras.'
@@ -44,10 +44,10 @@ function ufp_cmd_help --description 'Show help'
         'Commands:' \
         '  install <pkg...>     Install packages' \
         '  remove <pkg...>      Remove packages (--purge to remove config)' \
-        '  search <term...>     Search repositories' \
+        '  search <term...>     Search every backend' \
         '  info <pkg...>        Show package details' \
-        '  update [pkg...]      Refresh metadata and upgrade all or named packages' \
-        '  upgrade              Full system upgrade' \
+        '  update [pkg...]      Upgrade all or named packages on every backend' \
+        '  upgrade              Full system upgrade on every backend' \
         '  clean                Clear package caches' \
         '  autoremove           Remove unused dependencies' \
         '  orphans              List orphaned packages' \
@@ -71,13 +71,20 @@ function ufp_cmd_help --description 'Show help'
         '      --purge          Remove configuration files too (remove)' \
         '      --aur            Use the AUR helper (Arch)' \
         '      --flatpak        Use the Flatpak backend' \
-        '      --backend NAME   Override the detected backend' \
+        '  -B, --backend NAME   Force one backend: auto, native, arch, debian,' \
+        '                       fedora, gentoo, suse, alpine, macos, flatpak, nix' \
         '      --extras         Run enabled extras after upgrade' \
         '  -h, --help           Show help' \
         '  -v, --version        Show version' \
         '' \
         'Short aliases: -i install, -r remove, -s search, -q info, -u update,' \
         '               -U upgrade, -l list, -c clean' \
+        '' \
+        'Backends:' \
+        '  By default ufp checks every available backend (native, flatpak, nix).' \
+        '  install and remove prompt when more than one has the package; search,' \
+        '  info, update and upgrade use all of them. Set UFP_PROMPT=never or pass' \
+        '  --backend NAME to skip the prompt.' \
         '' \
         'Run "ufp help <command>" for command-specific help.'
 end

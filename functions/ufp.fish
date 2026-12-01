@@ -11,6 +11,10 @@ function ufp --description 'Unified Fish Packager'
     set -g UFP_LOG_LEVEL $__UFP_DEFAULT_LOG_LEVEL
     set -g UFP_EXTRAS $__UFP_DEFAULT_EXTRAS
     set -g UFP_BACKEND $__UFP_DEFAULT_BACKEND
+    set -g UFP_BACKENDS $__UFP_DEFAULT_BACKENDS
+    set -g UFP_PRIORITY $__UFP_DEFAULT_PRIORITY
+    set -g UFP_PROMPT $__UFP_DEFAULT_PROMPT
+    set -g UFP_FLATPAK_SCOPE $__UFP_DEFAULT_FLATPAK_SCOPE
 
     set -g UFP_PURGE 0
     set -g UFP_AUR 0
@@ -78,13 +82,15 @@ function ufp --description 'Unified Fish Packager'
                     set -g UFP_EXTRAS_ON_UPGRADE 1
                 case --flatpak
                     set -g UFP_BACKEND flatpak
-                case --backend
+                case -B --backend
                     set i (math $i + 1)
                     if test $i -gt (count $argv)
                         ufp_ui error '--backend requires a value'
                         return 2
                     end
                     set -g UFP_BACKEND $argv[$i]
+                case '--backend=*'
+                    set -g UFP_BACKEND (string replace -- '--backend=' '' $a)
                 case --
                     set stop 1
                 case '-*'
@@ -117,13 +123,15 @@ function ufp --description 'Unified Fish Packager'
                     set -g UFP_EXTRAS_ON_UPGRADE 1
                 case --flatpak
                     set -g UFP_BACKEND flatpak
-                case --backend
+                case -B --backend
                     set i (math $i + 1)
                     if test $i -gt (count $argv)
                         ufp_ui error '--backend requires a value'
                         return 2
                     end
                     set -g UFP_BACKEND $argv[$i]
+                case '--backend=*'
+                    set -g UFP_BACKEND (string replace -- '--backend=' '' $a)
                 case --all
                     set -a args --all
                 case --

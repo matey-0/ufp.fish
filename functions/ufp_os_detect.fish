@@ -1,5 +1,8 @@
 function ufp_os_detect --description 'Detect the OS family'
-    set -l kernel (uname 2>/dev/null)
+    set -l kernel
+    if command -q uname
+        set kernel (uname 2>/dev/null)
+    end
     if test "$kernel" = Darwin
         echo macos
         return 0

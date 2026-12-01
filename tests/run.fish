@@ -67,9 +67,27 @@ function __reset
     set -g UFP_LOG_LEVEL off
     set -g UFP_CONFIG /dev/null
     set -g UFP_BACKEND ''
+    set -g UFP_BACKENDS ''
+    set -g UFP_PRIORITY 'native flatpak nix'
+    set -g UFP_PROMPT auto
+    set -g UFP_FLATPAK_SCOPE system
     set -g UFP_PURGE 0
     set -g UFP_AUR 0
     set -g UFP_EXTRAS_ON_UPGRADE 0
+    # ufp resets per-invocation state from these; keep them authoritative.
+    set -g __UFP_DEFAULT_ASSUME_YES 0
+    set -g __UFP_DEFAULT_DRY_RUN 1
+    set -g __UFP_DEFAULT_VERBOSE 0
+    set -g __UFP_DEFAULT_QUIET 0
+    set -g __UFP_DEFAULT_NO_SUDO 0
+    set -g __UFP_DEFAULT_COLOR never
+    set -g __UFP_DEFAULT_LOG_LEVEL off
+    set -g __UFP_DEFAULT_EXTRAS 'distrobox flatpak nix hblock fisher'
+    set -g __UFP_DEFAULT_BACKEND ''
+    set -g __UFP_DEFAULT_BACKENDS ''
+    set -g __UFP_DEFAULT_PRIORITY 'native flatpak nix'
+    set -g __UFP_DEFAULT_PROMPT auto
+    set -g __UFP_DEFAULT_FLATPAK_SCOPE system
     set -e __UFP_FAMILY
     set -g __test_out
     set -g __test_status 0
@@ -216,10 +234,122 @@ __assert_contains 'brew upgrade' 'macos: update upgrades'
 
 # --- Flatpak ----------------------------------------------------------------
 __reset; __run --backend flatpak install org.example.App
-__assert_output '[dry-run] flatpak install --user org.example.App' 'flatpak: install'
+__assert_output '[dry-run] sudo flatpak install --system org.example.App' 'flatpak: install'
 
 __reset; __run --flatpak --dry-run install org.example.App
-__assert_output '[dry-run] flatpak install --user org.example.App' 'flatpak: --flatpak flag'
+__assert_output '[dry-run] sudo flatpak install --system org.example.App' 'flatpak: --flatpak flag'
+
+__reset
+set -g __UFP_DEFAULT_FLATPAK_SCOPE user
+__run --backend flatpak install org.example.App
+__assert_output '[dry-run] flatpak install --user org.example.App' 'flatpak: user scope'
+
+# A short name is resolved to the application id before installing.
+__reset
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+set -g __UFP_DEFAULT_VERBOSE 1
+printf '#!/bin/sh\nif [ "$1" = "search" ]; then printf "org.mozilla.firefox\\tFirefox\\t161.0\\tflathub\\tBrowser\\n"; fi\nexit 0\n' >$__test_bin/flatpak
+chmod +x $__test_bin/flatpak
+__run --backend flatpak install firefox
+__assert_contains 'flatpak install --system org.mozilla.firefox' 'flatpak: short name resolves'
+command rm -f $__test_bin/flatpak
+
+# --- Nix --------------------------------------------------------------------
+__reset; __run --backend nix install foo
+__assert_output '[dry-run] nix profile install --impure nixpkgs#foo' 'nix: install'
+
+__reset; __run --backend nix remove foo
+__assert_output '[dry-run] nix profile remove -- foo' 'nix: remove'
+
+__reset; __run --backend nix upgrade
+__assert_output '[dry-run] nix profile upgrade --impure --all' 'nix: upgrade'
+
+__reset; __run --backend nix list
+__assert_output '[dry-run] nix profile list' 'nix: list'
+
+__reset; __run --backend nix rollback
+__assert_output '[dry-run] nix profile rollback' 'nix: rollback'
+
+__reset; __run -B arch install foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'cli: -B alias'
+
+__reset; __run --backend=arch install foo
+__assert_output '[dry-run] sudo pacman -S --needed foo' 'cli: --backend=value'
+
+# --- Multi-backend resolver -------------------------------------------------
+__reset
+set -g UFP_BACKENDS 'flatpak nix'
+set -g UFP_PRIORITY 'flatpak nix'
+printf '#!/bin/sh\n' >$__test_bin/flatpak
+printf '#!/bin/sh\n' >$__test_bin/nix
+chmod +x $__test_bin/flatpak $__test_bin/nix
+set -g __saved_path $PATH
+set -gx PATH $__test_bin
+set -g __test_out (ufp_backends)
+set -gx PATH $__saved_path
+__assert_output 'flatpak nix' 'multi: backend order'
+
+__reset
+set -g __test_out (ufp_record flatpak org.Foo 1.0 flathub 'Flat app')
+__assert_output (printf 'flatpak\torg.Foo\t1.0\tflathub\tFlat app') 'multi: record fields'
+
+__reset
+set -g UFP_QUIET 1
+set -g UFP_PROMPT never
+set -l r1 (ufp_record flatpak org.Foo 1.0 flathub 'Flat')
+set -l r2 (ufp_record nix foo 2.0 nixpkgs 'Nix')
+set -g __test_out (ufp_choose install foo $r1 $r2)
+__assert_contains "$r1" 'multi: non-interactive picks first'
+
+__reset
+set -g UFP_PROMPT always
+set -l r1 (ufp_record flatpak org.Foo 1.0 flathub 'Flat')
+set -l r2 (ufp_record nix foo 2.0 nixpkgs 'Nix')
+set -g __test_out (printf '2\n' | ufp_choose install foo $r1 $r2)
+__assert_contains "$r2" 'multi: interactive picks second'
+
+__reset
+set -g __UFP_DEFAULT_BACKENDS 'flatpak nix'
+set -g __UFP_DEFAULT_PRIORITY 'flatpak nix'
+printf '#!/bin/sh\n' >$__test_bin/flatpak
+printf '#!/bin/sh\n' >$__test_bin/nix
+chmod +x $__test_bin/flatpak $__test_bin/nix
+__run install foo
+__assert_output '[dry-run] sudo flatpak install --system foo' 'multi: install dry-run uses first backend'
+
+__reset
+set -g __UFP_DEFAULT_BACKENDS 'flatpak nix'
+set -g __UFP_DEFAULT_PRIORITY 'flatpak nix'
+printf '#!/bin/sh\n' >$__test_bin/flatpak
+printf '#!/bin/sh\n' >$__test_bin/nix
+chmod +x $__test_bin/flatpak $__test_bin/nix
+__run search foo
+__assert_contains '[dry-run] flatpak search foo' 'multi: search flatpak'
+__assert_contains '[dry-run] nix search nixpkgs foo' 'multi: search nix'
+
+__reset
+set -g __UFP_DEFAULT_BACKENDS nix
+set -g __UFP_DEFAULT_PRIORITY nix
+printf '#!/bin/sh\n' >$__test_bin/nix
+chmod +x $__test_bin/nix
+__run rollback
+__assert_output '[dry-run] nix profile rollback' 'multi: rollback uses nix'
+command rm -f $__test_bin/nix
+
+__reset
+set -g __UFP_DEFAULT_BACKENDS flatpak
+set -g __UFP_DEFAULT_PRIORITY flatpak
+set -g __UFP_DEFAULT_PROMPT never
+set -g __UFP_DEFAULT_DRY_RUN 0
+set -g __UFP_DEFAULT_NO_SUDO 1
+set -g __UFP_DEFAULT_VERBOSE 1
+printf '#!/bin/sh\nif [ "$1" = "list" ]; then printf "org.Foo\\t1.0\\tsystem\\n"; fi\nexit 0\n' >$__test_bin/flatpak
+chmod +x $__test_bin/flatpak
+__run remove org.Foo
+__assert_contains 'flatpak uninstall --system' 'multi: remove resolves owner'
+__assert_status 0 'multi: remove status'
+command rm -f $__test_bin/flatpak $__test_bin/nix
 
 # --- CLI behaviour ----------------------------------------------------------
 __reset; __run --backend arch bogus
@@ -257,7 +387,7 @@ __assert_status 0 'help: exit 0'
 __assert_contains 'Usage: ufp' 'help: usage line'
 
 __reset; __run version
-__assert_output 'ufp 2.0.0' 'version: output'
+__assert_output "ufp "(ufp_version_string) 'version: output'
 
 __reset; __run extras
 __assert_status 0 'extras: list exit 0'

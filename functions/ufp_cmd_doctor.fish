@@ -10,6 +10,12 @@ function ufp_cmd_doctor --description 'Diagnose the ufp environment'
     printf '%-14s %s\n' 'ufp' (ufp_version_string)
     printf '%-14s %s\n' 'os family' $family
     printf '%-14s %s\n' 'backend' $backend
+    if ufp_multi_enabled
+        printf '%-14s %s\n' 'mode' 'multi'
+    else
+        printf '%-14s %s\n' 'mode' 'single'
+    end
+    printf '%-14s %s\n' 'backends' (string join ', ' -- (ufp_backends))
     printf '%-14s %s\n' 'config' $UFP_CONFIG
     printf '%-14s %s\n' 'dry-run' $UFP_DRY_RUN
     printf '%-14s %s\n' 'assume-yes' $UFP_ASSUME_YES

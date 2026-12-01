@@ -20,5 +20,9 @@ function ufp_config_load --description 'Source the user config once and remember
     set -g __UFP_DEFAULT_LOG_LEVEL $UFP_LOG_LEVEL
     set -g __UFP_DEFAULT_EXTRAS $UFP_EXTRAS
     set -g __UFP_DEFAULT_BACKEND $UFP_BACKEND
+    set -g __UFP_DEFAULT_BACKENDS $UFP_BACKENDS
+    set -g __UFP_DEFAULT_PRIORITY $UFP_PRIORITY
+    set -g __UFP_DEFAULT_PROMPT $UFP_PROMPT
+    set -g __UFP_DEFAULT_FLATPAK_SCOPE $UFP_FLATPAK_SCOPE
     return 0
 end

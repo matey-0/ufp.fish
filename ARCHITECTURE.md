@@ -13,7 +13,11 @@
 ```
 ufp.fish                 global option parsing, command resolution
   └─ ufp_cmd_*.fish      one function per command; validates arguments
-       └─ ufp_backend_*  one function per OS family; implements the verbs
+       ├─ ufp_backends   available adapters, in UFP_PRIORITY order
+       ├─ ufp_probe      does this backend have the package?
+       ├─ ufp_owned      is this package installed here?
+       ├─ ufp_choose     numbered menu / non-interactive priority pick
+       └─ ufp_backend_*  one function per family; implements the verbs
             └─ ufp_run   sudo, dry-run, logging, status propagation
 ```
 
@@ -25,9 +29,17 @@ Core helpers:
 | `ufp_os_detect` / `ufp_os_family` | `/etc/os-release` + `ID_LIKE` + binary probing |
 | `ufp_backend_name` | Active backend (`$UFP_BACKEND` override or detected family) |
 | `ufp_backend` | Dispatches `<verb> [args...]` to `ufp_backend_<name>` |
-| `ufp_backend_supports` | Capability check against the backend's `capabilities` output |
+| `ufp_dispatch` | Dispatches a verb to an explicitly named backend |
+| `ufp_backend_supports` / `ufp_backend_supports_named` | Capability checks |
+| `ufp_multi_enabled` | True when no single backend is forced |
+| `ufp_backends` | Available adapters in `UFP_PRIORITY` order |
+| `ufp_probe` / `ufp_owned` | Read-only package/ownership probes |
+| `ufp_candidates` | Probe every available backend and collect records |
+| `ufp_choose` | Numbered menu; silent when one match; priority when non-interactive |
+| `ufp_record` | Tab-separated `backend<TAB>id<TAB>version<TAB>origin<TAB>description` |
+| `ufp_flatpak_scope` / `ufp_flatpak_remote` / `ufp_flatpak_ensure_remote` | Flatpak installation handling |
 | `ufp_require_verb` | Fails with exit 3 if the verb is unsupported |
-| `ufp_run` | The only place external commands are executed |
+| `ufp_run` | The only place external commands are executed (except read-only probes) |
 | `ufp_sudo` | Caches `sudo -v` once per invocation; honours `--no-sudo` and root |
 | `ufp_ui` / `ufp_log` | Styled output and `$XDG_STATE_HOME/ufp/ufp.log` |
 | `ufp_yes_flag` | Emits a backend-specific yes flag only when `--yes` is set |
@@ -63,6 +75,8 @@ Rules:
 4. Do not prompt directly. Use `ufp_yes_flag` for the backend's non-interactive flag.
 5. Do not implement fallbacks that change the package manager. If an operation is unsupported,
    omit it from `capabilities` and let `ufp_require_verb` return exit 3.
+6. Read-only probes (`ufp_probe`, `ufp_owned`) may call `command` directly because they must capture
+   output. They never mutate anything and return early under `--dry-run`.
 
 ### Verbs
 
@@ -87,14 +101,48 @@ Rules:
 A backend may omit any verb it cannot implement. Commands ask
 `ufp_backend_supports <verb>` before dispatching.
 
+## Multi-backend resolution
+
+Commands run in one of two modes:
+
+- **Single** — `UFP_BACKEND` names a backend (or `--backend`/`--flatpak` does). The command checks
+  `ufp_backend_supports` and dispatches straight to `ufp_backend_<name>`. This is the path the
+  existing dry-run tests exercise.
+- **Multi** — `UFP_BACKEND` is empty or `auto` (the default). The command asks `ufp_backends` for the
+  available adapters, then:
+
+  | Command | Behaviour |
+  | --- | --- |
+  | `install` / `remove` | probe every backend, then `ufp_choose` per package |
+  | `search` / `info` | query every backend |
+  | `update [pkg...]` | no args: every backend; named: resolve ownership first |
+  | `upgrade` | every backend |
+  | `rollback` | every backend that advertises `rollback` |
+
+`ufp_choose` returns the only record without prompting. With several records it prints a numbered
+menu (`i` shows backend info, `q` aborts). On a non-TTY, with `UFP_PROMPT=never`, or with `--yes`,
+it takes the first record (the `UFP_PRIORITY` order) and prints which one it used.
+
+Probes are read-only and return a five-field tab-separated record. They are skipped under
+`--dry-run`, which keeps the test runner offline; dry-run multi-backend commands use the first
+available backend instead.
+
+`UFP_BACKENDS` narrows the candidate set (`UFP_BACKENDS 'flatpak nix'`), while `UFP_PRIORITY` sets
+the order (`native flatpak nix` by default; `native` expands to the detected family).
+
 ## Adding a distribution
 
 1. Add the `ID`/`ID_LIKE` values to `ufp_os_detect`.
 2. Create `functions/ufp_backend_<family>.fish` implementing the verbs above.
-3. Add a dry-run test block to `tests/run.fish` asserting the exact argv.
-4. Add the family to the `--backend` completion list.
+3. Add a matching case to `ufp_probe` and `ufp_owned` so multi-backend mode can find it.
+4. Add a dry-run test block to `tests/run.fish` asserting the exact argv.
+5. Add the family to the `--backend` completion list.
 
 No command file needs to change.
+
+Flatpak and Nix are ordinary adapters (`ufp_backend_flatpak`, `ufp_backend_nix`); they participate
+in the same resolution path. A new adapter that is not tied to an OS family only needs a registry
+entry in `ufp_backends`, a `capabilities` verb, and probe/owned support.
 
 ## Error model
 
